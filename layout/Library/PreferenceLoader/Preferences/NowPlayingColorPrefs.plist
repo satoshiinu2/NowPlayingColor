@@ -1,0 +1,10 @@
+{
+	entry = {
+		bundle = NowPlayingColorPrefs;
+		cell = PSLinkCell;
+		detail = "NPCPrefsRootListController";
+		icon = "icon.png";
+		isController = YES;
+		label = NowPlayingColor;
+	};
+}

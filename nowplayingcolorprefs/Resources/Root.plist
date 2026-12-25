@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>NowPlayingColor</string>
+			<key>footerText</key>
+			<string>Pick the text and icon colors of the Lock Screen Now Playing player. Changes apply right away; turning Enabled off fully restores the stock colors after a respring.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>label</key>
+			<string>Enabled</string>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>key</key>
+			<string>textColor</string>
+			<key>label</key>
+			<string>Text Color</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>key</key>
+			<string>iconColor</string>
+			<key>label</key>
+			<string>Icon Color</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>lockScreenOnly</string>
+			<key>label</key>
+			<string>Lock Screen Only</string>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Advanced</string>
+			<key>footerText</key>
+			<string>Subtitle Opacity is how dim the artist line is relative to the title.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>Subtitle Opacity</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>subtitleOpacity</string>
+			<key>label</key>
+			<string>Subtitle Opacity</string>
+			<key>default</key>
+			<real>0.6</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>1.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSButtonCell</string>
+			<key>action</key>
+			<string>respring</string>
+			<key>label</key>
+			<string>Respring</string>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>NowPlayingColor</string>
+</dict>
+</plist>
