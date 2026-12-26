@@ -4,7 +4,7 @@ A jailbreak tweak that lets you pick the text and icon colors of the
 Lock Screen Now Playing player from Settings, using the stock system
 color picker (`UIColorWell`, no Alderis dependency).
 
-<p align="center"><img src="docs/screenshot.jpg" width="375" alt="Lock Screen Now Playing player with red text and icons"></p>
+<p align="center"><img src="docs/screenshot.jpg" width="500" alt="Lock Screen Now Playing player with red text and icons"></p>
 
 The stock player derives its foreground color from the wallpaper /
 glass luminance. With a glass tweak such as Liquidass that can leave
