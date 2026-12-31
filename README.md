@@ -40,8 +40,6 @@ Per surface:
   color tints it. Each color row has its own switch; off leaves
   that element stock.
 
-Shared:
-
 - **Subtitle Opacity** — how dim the artist line is relative to
   the title (default 0.6).
 

@@ -49,6 +49,7 @@ typedef struct {
     UIColor *textColor;
     UIColor *iconColor;
     UIColor *backgroundColor;
+    CGFloat subtitleOpacity;
 } NPCSurfaceSettings;
 
 static NPCSurfaceSettings NPCLockSettings;
@@ -160,7 +161,6 @@ static UIColor *NPCProcessedArtworkColor(UIImage *image) {
     NPCLastArtworkSource = image;
     return [UIColor colorWithPatternImage:processed];
 }
-static CGFloat NPCSubtitleOpacity = 0.6;
 static NSDate *NPCLastPrefsFileDate = nil;
 
 static UIColor *NPCColorFromHex(NSString *hex, UIColor *fallback) {
@@ -198,7 +198,7 @@ static NSDictionary *NPCLoadPrefsDictionary(void) {
     // domain instead of our domain (verified on device), while the
     // Preferences directory is readable there, so the file the
     // Settings bundle writes is the reliable source.
-    NSArray<NSString *> *keys = @[@"enabled", @"lockScreenOnly", @"lockEnabled", @"textColor", @"iconColor", @"backgroundColor", @"artworkColor", @"ccEnabled", @"ccTextColor", @"ccIconColor", @"ccBackgroundColor", @"ccArtworkColor", @"textEnabled", @"iconEnabled", @"backgroundEnabled", @"ccTextEnabled", @"ccIconEnabled", @"ccBackgroundEnabled", @"diEnabled", @"diArtworkColor", @"diTextColor", @"diIconColor", @"diBackgroundColor", @"diTextEnabled", @"diIconEnabled", @"diBackgroundEnabled", @"subtitleOpacity"];
+    NSArray<NSString *> *keys = @[@"enabled", @"lockScreenOnly", @"lockEnabled", @"textColor", @"iconColor", @"backgroundColor", @"artworkColor", @"ccEnabled", @"ccTextColor", @"ccIconColor", @"ccBackgroundColor", @"ccArtworkColor", @"textEnabled", @"iconEnabled", @"backgroundEnabled", @"ccTextEnabled", @"ccIconEnabled", @"ccBackgroundEnabled", @"diEnabled", @"diArtworkColor", @"diTextColor", @"diIconColor", @"diBackgroundColor", @"diTextEnabled", @"diIconEnabled", @"diBackgroundEnabled", @"subtitleOpacity", @"ccSubtitleOpacity", @"diSubtitleOpacity"];
     NSMutableDictionary *merged = [NSMutableDictionary dictionary];
     NSDictionary *fromSuite = [[[NSUserDefaults alloc] initWithSuiteName:NPCPrefsDomain] dictionaryRepresentation];
     for (NSString *key in keys) {
@@ -272,8 +272,14 @@ static void NPCReloadPrefs(void) {
         NPCArtworkSolidColor = nil;
         NPCLastArtworkSource = nil;
     }
-    NSNumber *subtitleOpacity = prefs[@"subtitleOpacity"];
-    NPCSubtitleOpacity = subtitleOpacity ? MIN(MAX(subtitleOpacity.doubleValue, 0.0), 1.0) : 0.6;
+    // Per-surface subtitle opacity; the old shared key seeds all.
+    NSNumber *sharedOpacity = prefs[@"subtitleOpacity"];
+    CGFloat shared = sharedOpacity ? MIN(MAX(sharedOpacity.doubleValue, 0.0), 1.0) : 0.6;
+    NSNumber *ccOpacity = prefs[@"ccSubtitleOpacity"];
+    NSNumber *diOpacity = prefs[@"diSubtitleOpacity"];
+    NPCLockSettings.subtitleOpacity = shared;
+    NPCControlCenterSettings.subtitleOpacity = ccOpacity ? MIN(MAX(ccOpacity.doubleValue, 0.0), 1.0) : shared;
+    NPCIslandSettings.subtitleOpacity = diOpacity ? MIN(MAX(diOpacity.doubleValue, 0.0), 1.0) : shared;
 }
 
 // With Color From Artwork on, text and icons are filled with the
@@ -462,7 +468,7 @@ static BOOL NPCIsSubtitleLabel(UIView *view) {
 
 static UIColor *NPCAdjustedTextColorForLabel(UIView *label, UIColor *original) {
     (void)original;
-    CGFloat factor = NPCIsSubtitleLabel(label) ? NPCSubtitleOpacity : 1.0;
+    CGFloat factor = NPCIsSubtitleLabel(label) ? NPCSettingsForSurface(NPCSurfaceForView(label))->subtitleOpacity : 1.0;
     UIColor *color = NPCEffectiveTextColor(label);
     CGFloat cr, cg, cb, ca;
     if (![color getRed:&cr green:&cg blue:&cb alpha:&ca]) {
@@ -987,7 +993,7 @@ static void NPCReloadPrefsIfFileChanged(void) {
 // setTextColor:, which is why colors reverted on tap.
 - (void)mru_applyVisualStylingWithColor:(UIColor *)color alpha:(CGFloat)alpha blendMode:(NSInteger)blendMode {
     if (NPCViewInScope(self) && NPCTextEnabledForView(self)) {
-        CGFloat factor = self.frame.origin.y > 1.0 ? NPCSubtitleOpacity : 1.0;
+        CGFloat factor = self.frame.origin.y > 1.0 ? NPCSettingsForSurface(NPCSurfaceForView(self))->subtitleOpacity : 1.0;
         UIColor *effective = NPCEffectiveTextColor(self);
         CGFloat cr, cg, cb, ca;
         if ([effective getRed:&cr green:&cg blue:&cb alpha:&ca]) {
