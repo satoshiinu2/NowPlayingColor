@@ -50,6 +50,7 @@ typedef struct {
     UIColor *iconColor;
     UIColor *backgroundColor;
     CGFloat subtitleOpacity;
+    BOOL waveformEnabled;
 } NPCSurfaceSettings;
 
 static NPCSurfaceSettings NPCLockSettings;
@@ -198,7 +199,7 @@ static NSDictionary *NPCLoadPrefsDictionary(void) {
     // domain instead of our domain (verified on device), while the
     // Preferences directory is readable there, so the file the
     // Settings bundle writes is the reliable source.
-    NSArray<NSString *> *keys = @[@"enabled", @"lockScreenOnly", @"lockEnabled", @"textColor", @"iconColor", @"backgroundColor", @"artworkColor", @"ccEnabled", @"ccTextColor", @"ccIconColor", @"ccBackgroundColor", @"ccArtworkColor", @"textEnabled", @"iconEnabled", @"backgroundEnabled", @"ccTextEnabled", @"ccIconEnabled", @"ccBackgroundEnabled", @"diEnabled", @"diArtworkColor", @"diTextColor", @"diIconColor", @"diBackgroundColor", @"diTextEnabled", @"diIconEnabled", @"diBackgroundEnabled", @"subtitleOpacity", @"ccSubtitleOpacity", @"diSubtitleOpacity"];
+    NSArray<NSString *> *keys = @[@"enabled", @"lockScreenOnly", @"lockEnabled", @"textColor", @"iconColor", @"backgroundColor", @"artworkColor", @"ccEnabled", @"ccTextColor", @"ccIconColor", @"ccBackgroundColor", @"ccArtworkColor", @"textEnabled", @"iconEnabled", @"backgroundEnabled", @"ccTextEnabled", @"ccIconEnabled", @"ccBackgroundEnabled", @"diEnabled", @"diArtworkColor", @"diTextColor", @"diIconColor", @"diBackgroundColor", @"diTextEnabled", @"diIconEnabled", @"diBackgroundEnabled", @"subtitleOpacity", @"ccSubtitleOpacity", @"diSubtitleOpacity", @"waveformEnabled", @"ccWaveformEnabled", @"diWaveformEnabled"];
     NSMutableDictionary *merged = [NSMutableDictionary dictionary];
     NSDictionary *fromSuite = [[[NSUserDefaults alloc] initWithSuiteName:NPCPrefsDomain] dictionaryRepresentation];
     for (NSString *key in keys) {
@@ -280,6 +281,9 @@ static void NPCReloadPrefs(void) {
     NPCLockSettings.subtitleOpacity = shared;
     NPCControlCenterSettings.subtitleOpacity = ccOpacity ? MIN(MAX(ccOpacity.doubleValue, 0.0), 1.0) : shared;
     NPCIslandSettings.subtitleOpacity = diOpacity ? MIN(MAX(diOpacity.doubleValue, 0.0), 1.0) : shared;
+    NPCLockSettings.waveformEnabled = prefs[@"waveformEnabled"] ? [prefs[@"waveformEnabled"] boolValue] : YES;
+    NPCControlCenterSettings.waveformEnabled = prefs[@"ccWaveformEnabled"] ? [prefs[@"ccWaveformEnabled"] boolValue] : YES;
+    NPCIslandSettings.waveformEnabled = prefs[@"diWaveformEnabled"] ? [prefs[@"diWaveformEnabled"] boolValue] : YES;
 }
 
 // With Color From Artwork on, text and icons are filled with the
@@ -608,6 +612,26 @@ static void NPCApplyToSubtree(UIView *view) {
             UIColor *pattern = NPCProcessedArtworkColor(image);
             if (pattern != nil) {
                 NPCArtworkColor = pattern;
+            }
+        }
+        if (NPCIconEnabledForView(view) &&
+            NPCSettingsForSurface(NPCSurfaceForView(view))->waveformEnabled) {
+            if ([view respondsToSelector:@selector(setFillColor:)]) {
+                [view performSelector:@selector(setFillColor:)
+                           withObject:NPCEffectiveIconColor(view)];
+            }
+            // Bars may have a nil backgroundColor when the
+            // waveform has no artwork image; paint leaf plain
+            // UIViews regardless, or they stay invisible.
+            NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithArray:view.subviews];
+            while (stack.count > 0) {
+                UIView *sub = stack.lastObject;
+                [stack removeLastObject];
+                if ([sub class] == [UIView class] && sub.subviews.count == 0) {
+                    NPCStripVibrantFilter(sub);
+                    sub.backgroundColor = NPCEffectiveIconColor(view);
+                }
+                [stack addObjectsFromArray:sub.subviews];
             }
         }
         return;
