@@ -1,4 +1,5 @@
 #import "NPCPrefsRootListController.h"
+#import <Preferences/PSSpecifier.h>
 
 @interface NPCSubtitleListController : PSListController
 @end
@@ -12,7 +13,6 @@
     return _specifiers;
 }
 @end
-#import <Preferences/PSSpecifier.h>
 #include <spawn.h>
 
 // The settings page is split by surface with a segmented control:
