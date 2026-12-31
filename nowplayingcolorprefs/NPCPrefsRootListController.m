@@ -92,6 +92,7 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
                             action:@selector(surfaceChanged:)
                   forControlEvents:UIControlEventValueChanged];
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.table.bounds.size.width, 52.0)];
+    header.backgroundColor = [UIColor clearColor];
     self.surfaceControl.frame = CGRectMake(16.0, 10.0, header.bounds.size.width - 32.0, 32.0);
     self.surfaceControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [header addSubview:self.surfaceControl];

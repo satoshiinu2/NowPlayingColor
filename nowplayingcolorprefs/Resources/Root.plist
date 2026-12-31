@@ -135,8 +135,6 @@
 			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
 			<key>surface</key>
 			<string>lock</string>
 		</dict>
@@ -271,8 +269,6 @@
 			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
 			<key>surface</key>
 			<string>cc</string>
 		</dict>
@@ -407,8 +403,6 @@
 			<real>1.0</real>
 			<key>min</key>
 			<real>0.0</real>
-			<key>showValue</key>
-			<true/>
 			<key>surface</key>
 			<string>di</string>
 		</dict>
