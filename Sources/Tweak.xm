@@ -56,6 +56,7 @@ static NPCSurfaceSettings NPCControlCenterSettings;
 static NPCSurfaceSettings NPCIslandSettings;
 static UIColor *NPCArtworkColor = nil;
 static UIColor *NPCArtworkSolidColor = nil;
+static BOOL NPCSettingFill = NO;
 static UIImage *NPCLastArtworkSource = nil;
 
 // The waveform looks good because its artwork is enlarged,
@@ -130,10 +131,12 @@ static UIColor *NPCProcessedArtworkColor(UIImage *image) {
     CIImage *averageImage = average.outputImage;
     if (averageImage != nil) {
         uint8_t pixel[4] = {0, 0, 0, 255};
+        CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
         [context render:averageImage toBitmap:pixel rowBytes:4
                  bounds:CGRectMake(0, 0, 1, 1)
                  format:kCIFormatRGBA8
-             colorSpace:CGColorSpaceCreateDeviceRGB()];
+             colorSpace:colorSpace];
+        CGColorSpaceRelease(colorSpace);
         NPCArtworkSolidColor = [UIColor colorWithRed:pixel[0] / 255.0
                                                 green:pixel[1] / 255.0
                                                  blue:pixel[2] / 255.0
@@ -306,8 +309,14 @@ static void NPCScheduleReapply(void) {
 
 // Artwork changed (track skip, including the 3D flip animation
 // in MRUArtworkView): process now and reapply right away.
+static BOOL NPCAnyArtworkEnabled(void) {
+    return (NPCLockSettings.enabled && NPCLockSettings.artwork) ||
+           (NPCControlCenterSettings.enabled && NPCControlCenterSettings.artwork) ||
+           (NPCIslandSettings.enabled && NPCIslandSettings.artwork);
+}
+
 static void NPCArtworkImageChanged(UIImage *image) {
-    if (image == nil) {
+    if (image == nil || !NPCAnyArtworkEnabled()) {
         return;
     }
     UIColor *pattern = NPCProcessedArtworkColor(image);
@@ -321,7 +330,7 @@ static void NPCArtworkImageChanged(UIImage *image) {
 // Which player a view belongs to. The Lock Screen player lives
 // under a cover sheet ancestor; the Control Center player is the
 // media-controls subtree in SpringBoard. The Dynamic Island
-// activity player is neither and stays stock.
+// player lives under MRUActivityNowPlayingView.
 static NPCSurface NPCSurfaceForView(UIView *view) {
     if (view == nil) {
         return NPCSurfaceNone;
@@ -329,7 +338,7 @@ static NPCSurface NPCSurfaceForView(UIView *view) {
     BOOL inMediaControls = NO;
     for (UIView *current = view; current != nil; current = current.superview) {
         NSString *className = NSStringFromClass([current class]);
-        if ([className containsString:@"Activity"]) {
+        if ([className isEqualToString:@"MRUActivityNowPlayingView"]) {
             return NPCSurfaceIsland;
         }
         if ([className containsString:@"CoverSheet"]) {
@@ -510,7 +519,8 @@ static void NPCApplyToSubtree(UIView *view) {
         [view respondsToSelector:@selector(artworkImage)]) {
         // Read-only: the waveform's own artwork image, applied
         // to everything else as a pattern color.
-        UIImage *image = [view performSelector:@selector(artworkImage)];
+        UIImage *image = NPCAnyArtworkEnabled()
+            ? [view performSelector:@selector(artworkImage)] : nil;
         UIColor *pattern = NPCProcessedArtworkColor(image);
         if (pattern != nil && pattern != NPCArtworkColor) {
             NPCArtworkColor = pattern;
@@ -520,10 +530,12 @@ static void NPCApplyToSubtree(UIView *view) {
         // their color from the backdrop; on our black card that
         // renders them near-black, and stripping it leaves them
         // white. Fill them with the solid artwork color instead.
-        if (NPCIconEnabledForView(view) && NPCArtworkSolidColor != nil) {
+        if (NPCIconEnabledForView(view)) {
             if ([view respondsToSelector:@selector(setFillColor:)]) {
+                NPCSettingFill = YES;
                 [view performSelector:@selector(setFillColor:)
-                           withObject:NPCArtworkSolidColor];
+                           withObject:NPCEffectiveIconColor(view)];
+                NPCSettingFill = NO;
             }
             // Bars are white views with a vibrant filter; paint
             // them the solid color and drop the filter.
@@ -533,7 +545,7 @@ static void NPCApplyToSubtree(UIView *view) {
                 [stack removeLastObject];
                 if ([sub class] == [UIView class] && sub.backgroundColor != nil) {
                     NPCStripVibrantFilter(sub);
-                    sub.backgroundColor = NPCArtworkSolidColor;
+                    sub.backgroundColor = NPCEffectiveIconColor(view);
                 }
                 [stack addObjectsFromArray:sub.subviews];
             }
@@ -757,7 +769,7 @@ static void NPCReloadPrefsIfFileChanged(void) {
         } else if ([grandparentName containsString:@"Slider"]) {
             // Slider elapsed fill.
             if (NPCIconEnabledForView(self)) {
-                color = NPCEffectiveIconColor(self);
+                color = NPCEffectivePatternColor(self);
             }
         }
     }
@@ -872,7 +884,7 @@ static void NPCReloadPrefsIfFileChanged(void) {
     // Track change signal: reapply so the new artwork gets
     // picked up and processed. The fill color itself is not
     // used; the processed artwork pattern is.
-    if (color != nil) {
+    if (color != nil && !NPCSettingFill) {
         NPCScheduleReapply();
     }
     %orig(color);

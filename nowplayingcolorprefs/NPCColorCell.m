@@ -97,8 +97,13 @@ static NSString *NPCHexFromColor(UIColor *color) {
     }
     self.toggle.hidden = toggleKey.length == 0;
     self.toggle.on = enabled;
-    self.colorWell.enabled = enabled;
-    self.colorWell.alpha = enabled ? 1.0 : 0.35;
+    // The specifier's enabled flag carries surface/artwork
+    // dimming from the list controller; do not override it.
+    id specifierEnabled = [self.specifier propertyForKey:@"enabled"];
+    BOOL cellEnabled = enabled && (specifierEnabled == nil || [specifierEnabled boolValue]);
+    self.colorWell.enabled = cellEnabled;
+    self.colorWell.alpha = cellEnabled ? 1.0 : 0.35;
+    self.toggle.enabled = specifierEnabled == nil || [specifierEnabled boolValue];
 }
 
 - (void)toggleChanged:(UISwitch *)toggle {

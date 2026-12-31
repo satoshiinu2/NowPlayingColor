@@ -3,7 +3,7 @@
 #include <spawn.h>
 
 // The settings page is split by surface with a segmented control:
-// [Lock Screen | Control Center]. Each surface has its own
+// [Lock Screen | Control Center | Island]. Each surface has its own
 // Enabled switch, artwork toggle, and colors; shared items
 // (subtitle opacity, respring) always show. Options that do not
 // apply right now -- everything under a disabled surface, and the
@@ -67,7 +67,8 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
             }
             NSString *key = [specifier propertyForKey:@"key"];
             BOOL isEnabledSwitch = [key hasSuffix:@"Enabled"];
-            BOOL isPickedColor = [key hasSuffix:@"TextColor"] || [key hasSuffix:@"IconColor"];
+            BOOL isPickedColor = [key hasSuffix:@"TextColor"] || [key hasSuffix:@"IconColor"] ||
+                [key isEqualToString:@"textColor"] || [key isEqualToString:@"iconColor"];
             BOOL itemEnabled = YES;
             if ([itemSurface isEqualToString:surface] && !isEnabledSwitch) {
                 if (!surfaceEnabled || (artwork && isPickedColor)) {
