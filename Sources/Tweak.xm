@@ -123,11 +123,11 @@ static UIColor *NPCProcessedArtworkColor(UIImage *image) {
     }
     UIImage *processed = [UIImage imageWithCGImage:rendered];
     CGImageRelease(rendered);
-    // Pattern colors tile at image size; a small jacket would
-    // repeat across the card. Upscale the blurred gradient so
-    // one tile covers the whole player.
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(1200.0, 1200.0), YES, 1.0);
-    [processed drawInRect:CGRectMake(0, 0, 1200.0, 1200.0)];
+    // Pattern colors tile at image size. Size one tile to the
+    // player card (355x167pt on this device) so the gradient
+    // spans edge to edge exactly once, without repeating.
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(355.0, 167.0), YES, 1.0);
+    [processed drawInRect:CGRectMake(0, 0, 355.0, 167.0)];
     UIImage *upscaled = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     if (upscaled != nil) {
