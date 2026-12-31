@@ -95,8 +95,24 @@
 			<string>backgroundEnabled</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>waveformEnabled</string>
+			<key>label</key>
+			<string>Color Waveform</string>
+			<key>surface</key>
+			<string>lock</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
 			<key>surface</key>
@@ -121,22 +137,6 @@
 			<real>0.0</real>
 			<key>showValue</key>
 			<true/>
-			<key>surface</key>
-			<string>lock</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>waveformEnabled</string>
-			<key>label</key>
-			<string>Color Waveform</string>
 			<key>surface</key>
 			<string>lock</string>
 		</dict>
@@ -231,8 +231,24 @@
 			<string>ccBackgroundEnabled</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>ccWaveformEnabled</string>
+			<key>label</key>
+			<string>Color Waveform</string>
+			<key>surface</key>
+			<string>cc</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
 			<key>surface</key>
@@ -257,22 +273,6 @@
 			<real>0.0</real>
 			<key>showValue</key>
 			<true/>
-			<key>surface</key>
-			<string>cc</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>ccWaveformEnabled</string>
-			<key>label</key>
-			<string>Color Waveform</string>
 			<key>surface</key>
 			<string>cc</string>
 		</dict>
@@ -367,8 +367,24 @@
 			<string>diBackgroundEnabled</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSStaticTextCell</string>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>diWaveformEnabled</string>
+			<key>label</key>
+			<string>Color Waveform</string>
+			<key>surface</key>
+			<string>di</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
 			<key>surface</key>
@@ -393,22 +409,6 @@
 			<real>0.0</real>
 			<key>showValue</key>
 			<true/>
-			<key>surface</key>
-			<string>di</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>diWaveformEnabled</string>
-			<key>label</key>
-			<string>Color Waveform</string>
 			<key>surface</key>
 			<string>di</string>
 		</dict>
