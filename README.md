@@ -93,7 +93,7 @@ Download the `.deb` for your jailbreak from
 [Releases](https://github.com/satoshiinu2/NowPlayingColor/releases)
 (`iphoneos-arm64` for rootless, `iphoneos-arm` for rootful) and
 install it with your package manager. Built for arm64, iOS 15+;
-developed and tested on iOS 16.
+developed and tested on an iPhone 8 running iOS 16.7.16.
 
 ## Build
 
@@ -106,7 +106,7 @@ packages into `packages/`. Requires [Theos](https://theos.dev).
 
 ## Development
 
-Developed and tested on a real iPhone 8 running iOS 16. Root causes
+Developed and tested on a real iPhone 8 running iOS 16.7.16. Root causes
 and implementation details were investigated using Frida and runtime
 view hierarchy inspection. Developed with AI assistance (Muse).
 
