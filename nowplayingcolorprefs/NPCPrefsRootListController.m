@@ -1,4 +1,17 @@
 #import "NPCPrefsRootListController.h"
+
+@interface NPCSubtitleListController : PSListController
+@end
+
+@implementation NPCSubtitleListController
+- (NSArray *)specifiers {
+    if (!_specifiers) {
+        NSString *plist = [self.specifier propertyForKey:@"plist"];
+        _specifiers = [self loadSpecifiersFromPlistName:plist target:self];
+    }
+    return _specifiers;
+}
+@end
 #import <Preferences/PSSpecifier.h>
 #include <spawn.h>
 
