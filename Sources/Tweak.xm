@@ -123,6 +123,16 @@ static UIColor *NPCProcessedArtworkColor(UIImage *image) {
     }
     UIImage *processed = [UIImage imageWithCGImage:rendered];
     CGImageRelease(rendered);
+    // Pattern colors tile at image size; a small jacket would
+    // repeat across the card. Upscale the blurred gradient so
+    // one tile covers the whole player.
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(1200.0, 1200.0), YES, 1.0);
+    [processed drawInRect:CGRectMake(0, 0, 1200.0, 1200.0)];
+    UIImage *upscaled = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (upscaled != nil) {
+        processed = upscaled;
+    }
 
     CIFilter *average = [CIFilter filterWithName:@"CIAreaAverage"];
     [average setValue:lifted forKey:kCIInputImageKey];
