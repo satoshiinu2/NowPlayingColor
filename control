@@ -1,6 +1,6 @@
 Package: com.satoshiinu.nowplayingcolor
 Name: NowPlayingColor
-Version: 1.1.0
+Version: 1.1.1
 Architecture: iphoneos-arm
 Description: Lets you pick the text and icon colors of the Lock Screen Now Playing player from Settings.
 Maintainer: satoshiinu
