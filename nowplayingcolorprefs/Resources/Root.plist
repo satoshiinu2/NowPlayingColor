@@ -95,6 +95,14 @@
 			<string>backgroundEnabled</string>
 		</dict>
 		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>Subtitle Opacity</string>
+			<key>surface</key>
+			<string>lock</string>
+		</dict>
+		<dict>
 			<key>PostNotification</key>
 			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
@@ -223,6 +231,14 @@
 			<string>ccBackgroundEnabled</string>
 		</dict>
 		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>Subtitle Opacity</string>
+			<key>surface</key>
+			<string>cc</string>
+		</dict>
+		<dict>
 			<key>PostNotification</key>
 			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
@@ -349,6 +365,14 @@
 			<string>di</string>
 			<key>toggleKey</key>
 			<string>diBackgroundEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>label</key>
+			<string>Subtitle Opacity</string>
+			<key>surface</key>
+			<string>di</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>
