@@ -152,4 +152,11 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
     }
 }
 
+
+- (void)openGitHub {
+    [[UIApplication sharedApplication]
+        openURL:[NSURL URLWithString:@"https://github.com/satoshiinu2/NowPlayingColor"]
+        options:@{} completionHandler:nil];
+}
+
 @end
