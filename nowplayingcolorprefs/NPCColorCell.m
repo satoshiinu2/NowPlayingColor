@@ -100,7 +100,9 @@ static NSString *NPCHexFromColor(UIColor *color) {
     // The specifier's enabled flag carries surface/artwork
     // dimming from the list controller; do not override it.
     id specifierEnabled = [self.specifier propertyForKey:@"enabled"];
-    BOOL cellEnabled = enabled && (specifierEnabled == nil || [specifierEnabled boolValue]);
+    id colorEnabled = [self.specifier propertyForKey:@"colorEnabled"];
+    BOOL cellEnabled = enabled && (specifierEnabled == nil || [specifierEnabled boolValue]) &&
+        (colorEnabled == nil || [colorEnabled boolValue]);
     self.colorWell.enabled = cellEnabled;
     self.colorWell.alpha = cellEnabled ? 1.0 : 0.35;
     self.toggle.enabled = specifierEnabled == nil || [specifierEnabled boolValue];

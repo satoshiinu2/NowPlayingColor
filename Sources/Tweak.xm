@@ -56,7 +56,6 @@ static NPCSurfaceSettings NPCControlCenterSettings;
 static NPCSurfaceSettings NPCIslandSettings;
 static UIColor *NPCArtworkColor = nil;
 static UIColor *NPCArtworkSolidColor = nil;
-static BOOL NPCSettingFill = NO;
 static UIImage *NPCLastArtworkSource = nil;
 
 // The waveform looks good because its artwork is enlarged,
@@ -248,6 +247,13 @@ static void NPCReloadPrefs(void) {
     NPCIslandSettings.iconEnabled = prefs[@"diIconEnabled"] ? [prefs[@"diIconEnabled"] boolValue] : YES;
     NPCIslandSettings.backgroundEnabled = prefs[@"diBackgroundEnabled"] ? [prefs[@"diBackgroundEnabled"] boolValue] : YES;
 
+    if (!((NPCLockSettings.enabled && NPCLockSettings.artwork) ||
+          (NPCControlCenterSettings.enabled && NPCControlCenterSettings.artwork) ||
+          (NPCIslandSettings.enabled && NPCIslandSettings.artwork))) {
+        NPCArtworkColor = nil;
+        NPCArtworkSolidColor = nil;
+        NPCLastArtworkSource = nil;
+    }
     NSNumber *subtitleOpacity = prefs[@"subtitleOpacity"];
     NPCSubtitleOpacity = subtitleOpacity ? MIN(MAX(subtitleOpacity.doubleValue, 0.0), 1.0) : 0.6;
 }
@@ -526,12 +532,16 @@ static void NPCApplyToSubtree(UIView *view) {
         [view respondsToSelector:@selector(artworkImage)]) {
         // Read-only: the waveform's own artwork image, applied
         // to everything else as a pattern color.
-        UIImage *image = NPCAnyArtworkEnabled()
-            ? [view performSelector:@selector(artworkImage)] : nil;
-        UIColor *pattern = NPCProcessedArtworkColor(image);
-        if (pattern != nil && pattern != NPCArtworkColor) {
-            NPCArtworkColor = pattern;
-            NPCScheduleReapply();
+        // State updates belong to setArtworkImage:; reading here
+        // is only for the first paint before any change fires.
+        // Two waveforms holding different images would otherwise
+        // flip-flop and reprocess forever.
+        if (NPCArtworkColor == nil && NPCAnyArtworkEnabled()) {
+            UIImage *image = [view performSelector:@selector(artworkImage)];
+            UIColor *pattern = NPCProcessedArtworkColor(image);
+            if (pattern != nil) {
+                NPCArtworkColor = pattern;
+            }
         }
         // The bars carry a vibrantColorMatrix filter that derives
         // their color from the backdrop; on our black card that
@@ -539,10 +549,8 @@ static void NPCApplyToSubtree(UIView *view) {
         // white. Fill them with the solid artwork color instead.
         if (NPCIconEnabledForView(view)) {
             if ([view respondsToSelector:@selector(setFillColor:)]) {
-                NPCSettingFill = YES;
                 [view performSelector:@selector(setFillColor:)
                            withObject:NPCEffectiveIconColor(view)];
-                NPCSettingFill = NO;
             }
             // Bars are white views with a vibrant filter; paint
             // them the solid color and drop the filter.
@@ -864,11 +872,10 @@ static void NPCReloadPrefsIfFileChanged(void) {
 }
 
 - (void)setFillColor:(UIColor *)color {
-    // Track change signal: reapply so the new artwork gets
-    // picked up and processed. The fill color itself is not
-    // used; the processed artwork pattern is.
-    if (color != nil && !NPCSettingFill) {
-        NPCScheduleReapply();
+    // Substitute in the hook: no reapply scheduling, and the
+    // system color never flashes back on a track change.
+    if (NPCIconEnabledForView(self)) {
+        color = NPCEffectiveIconColor(self);
     }
     %orig(color);
 }

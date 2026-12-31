@@ -70,12 +70,13 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
             BOOL isPickedColor = [key hasSuffix:@"TextColor"] || [key hasSuffix:@"IconColor"] ||
                 [key isEqualToString:@"textColor"] || [key isEqualToString:@"iconColor"];
             BOOL itemEnabled = YES;
-            if ([itemSurface isEqualToString:surface] && !isEnabledSwitch) {
-                if (!surfaceEnabled || (artwork && isPickedColor)) {
-                    itemEnabled = NO;
-                }
+            if ([itemSurface isEqualToString:surface] && !isEnabledSwitch && !surfaceEnabled) {
+                itemEnabled = NO;
             }
             [specifier setProperty:@(itemEnabled) forKey:@"enabled"];
+            // Picked colors are unusable while artwork color is
+            // on, but the per-element toggle still applies.
+            [specifier setProperty:@(!(artwork && isPickedColor)) forKey:@"colorEnabled"];
             [visible addObject:specifier];
         }
         _specifiers = visible;
