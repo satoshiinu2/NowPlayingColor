@@ -111,22 +111,26 @@
 			<string>lock</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSLinkCell</string>
+			<string>PSSliderCell</string>
+			<key>cellClass</key>
+			<string>NPCSliderCell</string>
 			<key>default</key>
 			<real>0.6</real>
 			<key>defaults</key>
 			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>detail</key>
-			<string>NPCSubtitleListController</string>
-			<key>get</key>
-			<string>subtitleOpacityText:</string>
+			<key>height</key>
+			<real>68.0</real>
 			<key>key</key>
 			<string>subtitleOpacity</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>plist</key>
-			<string>SubtitleLock</string>
+			<key>max</key>
+			<real>1.0</real>
+			<key>min</key>
+			<real>0.0</real>
 			<key>surface</key>
 			<string>lock</string>
 		</dict>
@@ -237,22 +241,26 @@
 			<string>cc</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSLinkCell</string>
+			<string>PSSliderCell</string>
+			<key>cellClass</key>
+			<string>NPCSliderCell</string>
 			<key>default</key>
 			<real>0.6</real>
 			<key>defaults</key>
 			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>detail</key>
-			<string>NPCSubtitleListController</string>
-			<key>get</key>
-			<string>subtitleOpacityText:</string>
+			<key>height</key>
+			<real>68.0</real>
 			<key>key</key>
 			<string>ccSubtitleOpacity</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>plist</key>
-			<string>SubtitleCC</string>
+			<key>max</key>
+			<real>1.0</real>
+			<key>min</key>
+			<real>0.0</real>
 			<key>surface</key>
 			<string>cc</string>
 		</dict>
@@ -363,22 +371,26 @@
 			<string>di</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
-			<string>PSLinkCell</string>
+			<string>PSSliderCell</string>
+			<key>cellClass</key>
+			<string>NPCSliderCell</string>
 			<key>default</key>
 			<real>0.6</real>
 			<key>defaults</key>
 			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>detail</key>
-			<string>NPCSubtitleListController</string>
-			<key>get</key>
-			<string>subtitleOpacityText:</string>
+			<key>height</key>
+			<real>68.0</real>
 			<key>key</key>
 			<string>diSubtitleOpacity</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>plist</key>
-			<string>SubtitleDI</string>
+			<key>max</key>
+			<real>1.0</real>
+			<key>min</key>
+			<real>0.0</real>
 			<key>surface</key>
 			<string>di</string>
 		</dict>
