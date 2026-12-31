@@ -10,6 +10,8 @@ black text and icons on a bright glass card (or the reverse), with no
 setting in either tweak to change it. This tweak forces user-chosen
 colors instead.
 
+![NowPlayingColor](screenshot.jpg)
+
 ## Settings
 
 Settings > NowPlayingColor, split by surface with a segmented
