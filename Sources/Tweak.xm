@@ -292,17 +292,20 @@ static UIColor *NPCEffectivePatternColor(UIView *view) {
 
 static void NPCReapplyEverywhere(void);
 
+static NSUInteger NPCReapplyGeneration = 0;
+
 static void NPCScheduleReapply(void) {
-    // No coalescing guard: a track skip during the window must
-    // not be dropped (that made button skips update late).
-    // A few passes: the first can land before the player is in
-    // its window, later ones catch it once visible and after
-    // the system reapplies its own styling.
+    // Keep only the latest schedule: a track skip supersedes
+    // pending passes instead of stacking full window walks,
+    // and is never dropped by a coalescing guard.
+    NSUInteger generation = ++NPCReapplyGeneration;
     for (NSNumber *delay in @[@0.0, @0.15, @0.5, @1.2]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                      (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            NPCReapplyEverywhere();
+            if (generation == NPCReapplyGeneration) {
+                NPCReapplyEverywhere();
+            }
         });
     }
 }
@@ -361,11 +364,15 @@ static BOOL NPCAnySurfaceEnabled(void) {
 }
 
 static BOOL NPCTextEnabledForView(UIView *view) {
-    return NPCViewInScope(view) && NPCSettingsForSurface(NPCSurfaceForView(view))->textEnabled;
+    NPCSurface surface = NPCSurfaceForView(view);
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(surface);
+    return surface != NPCSurfaceNone && settings->enabled && settings->textEnabled;
 }
 
 static BOOL NPCIconEnabledForView(UIView *view) {
-    return NPCViewInScope(view) && NPCSettingsForSurface(NPCSurfaceForView(view))->iconEnabled;
+    NPCSurface surface = NPCSurfaceForView(view);
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(surface);
+    return surface != NPCSurfaceNone && settings->enabled && settings->iconEnabled;
 }
 
 // Title gets the chosen color exactly; the subtitle gets it at the
@@ -698,10 +705,6 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 %hook UIButton
 
-- (void)setTintColor:(UIColor *)color {
-    %orig(color);
-}
-
 - (void)didMoveToWindow {
     %orig;
     if (self.window != nil && NPCIconEnabledForView(self)) {
@@ -713,10 +716,6 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %end
 
 %hook UIImageView
-
-- (void)setTintColor:(UIColor *)color {
-    %orig(color);
-}
 
 - (void)didMoveToWindow {
     %orig;
@@ -730,16 +729,8 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 %hook UISlider
 
-- (void)setMinimumTrackTintColor:(UIColor *)color {
-    %orig(color);
-}
-
 - (void)setMaximumTrackTintColor:(UIColor *)color {
     %orig(NPCIconEnabledForView(self) ? NPCTrackColor(self) : color);
-}
-
-- (void)setThumbTintColor:(UIColor *)color {
-    %orig(color);
 }
 
 - (void)didMoveToWindow {
@@ -772,17 +763,6 @@ static void NPCReloadPrefsIfFileChanged(void) {
                 color = NPCEffectivePatternColor(self);
             }
         }
-    }
-    %orig(color);
-}
-
-// Fallback for package views if their own setTintColor: override
-// (hooked separately below) ever goes away.
-- (void)setTintColor:(UIColor *)color {
-    if (NPCAnySurfaceEnabled() &&
-        [NSStringFromClass([self class]) containsString:@"CAPackage"] &&
-        NPCIconEnabledForView(self)) {
-        color = NPCEffectiveIconColor(self);
     }
     %orig(color);
 }
@@ -829,6 +809,9 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook MRUCAPackageView
 
 - (void)setTintColor:(UIColor *)color {
+    if (NPCIconEnabledForView(self)) {
+        color = NPCEffectiveIconColor(self);
+    }
     %orig(color);
 }
 
