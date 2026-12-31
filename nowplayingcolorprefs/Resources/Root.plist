@@ -7,12 +7,16 @@
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>NowPlayingColor</string>
 			<key>footerText</key>
-			<string>Pick the text and icon colors of the Lock Screen Now Playing player. Changes apply right away; turning Enabled off fully restores the stock colors after a respring.</string>
+			<string>Color From Artwork fills the text with the album artwork and tints the icons with its average color.</string>
+			<key>label</key>
+			<string>Lock Screen</string>
+			<key>surface</key>
+			<string>lock</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
@@ -20,87 +24,313 @@
 			<key>defaults</key>
 			<string>com.satoshiinu.nowplayingcolor</string>
 			<key>key</key>
-			<string>enabled</string>
+			<string>lockEnabled</string>
 			<key>label</key>
 			<string>Enabled</string>
+			<key>surface</key>
+			<string>lock</string>
+		</dict>
+		<dict>
 			<key>PostNotification</key>
 			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>artworkColor</string>
+			<key>label</key>
+			<string>Color From Artwork</string>
+			<key>surface</key>
+			<string>lock</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>cellClass</key>
 			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
 			<key>key</key>
 			<string>textColor</string>
 			<key>label</key>
 			<string>Text Color</string>
+			<key>surface</key>
+			<string>lock</string>
+			<key>toggleKey</key>
+			<string>textEnabled</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>cellClass</key>
 			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
 			<key>key</key>
 			<string>iconColor</string>
 			<key>label</key>
 			<string>Icon Color</string>
+			<key>surface</key>
+			<string>lock</string>
+			<key>toggleKey</key>
+			<string>iconEnabled</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSSwitchCell</string>
-			<key>default</key>
-			<true/>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#000000FF</string>
 			<key>key</key>
-			<string>lockScreenOnly</string>
+			<string>backgroundColor</string>
 			<key>label</key>
-			<string>Lock Screen Only</string>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<string>Background Color</string>
+			<key>surface</key>
+			<string>lock</string>
+			<key>toggleKey</key>
+			<string>backgroundEnabled</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSGroupCell</string>
-			<key>label</key>
-			<string>Advanced</string>
 			<key>footerText</key>
-			<string>Subtitle Opacity is how dim the artist line is relative to the title.</string>
+			<string>Color From Artwork fills the text with the album artwork and tints the icons with its average color.</string>
+			<key>label</key>
+			<string>Control Center</string>
+			<key>surface</key>
+			<string>cc</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>ccEnabled</string>
+			<key>label</key>
+			<string>Enabled</string>
+			<key>surface</key>
+			<string>cc</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>ccArtworkColor</string>
+			<key>label</key>
+			<string>Color From Artwork</string>
+			<key>surface</key>
+			<string>cc</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
+			<key>key</key>
+			<string>ccTextColor</string>
+			<key>label</key>
+			<string>Text Color</string>
+			<key>surface</key>
+			<string>cc</string>
+			<key>toggleKey</key>
+			<string>ccTextEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
+			<key>key</key>
+			<string>ccIconColor</string>
+			<key>label</key>
+			<string>Icon Color</string>
+			<key>surface</key>
+			<string>cc</string>
+			<key>toggleKey</key>
+			<string>ccIconEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#000000FF</string>
+			<key>key</key>
+			<string>ccBackgroundColor</string>
+			<key>label</key>
+			<string>Background Color</string>
+			<key>surface</key>
+			<string>cc</string>
+			<key>toggleKey</key>
+			<string>ccBackgroundEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Color From Artwork fills the text with the album artwork and tints the icons with its average color.</string>
+			<key>label</key>
+			<string>Dynamic Island</string>
+			<key>surface</key>
+			<string>di</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>diEnabled</string>
+			<key>label</key>
+			<string>Enabled</string>
+			<key>surface</key>
+			<string>di</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.satoshiinu.nowplayingcolor</string>
+			<key>key</key>
+			<string>diArtworkColor</string>
+			<key>label</key>
+			<string>Color From Artwork</string>
+			<key>surface</key>
+			<string>di</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
+			<key>key</key>
+			<string>diTextColor</string>
+			<key>label</key>
+			<string>Text Color</string>
+			<key>surface</key>
+			<string>di</string>
+			<key>toggleKey</key>
+			<string>diTextEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#E22400FF</string>
+			<key>key</key>
+			<string>diIconColor</string>
+			<key>label</key>
+			<string>Icon Color</string>
+			<key>surface</key>
+			<string>di</string>
+			<key>toggleKey</key>
+			<string>diIconEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSStaticTextCell</string>
+			<key>cellClass</key>
+			<string>NPCColorCell</string>
+			<key>defaultHex</key>
+			<string>#000000FF</string>
+			<key>key</key>
+			<string>diBackgroundColor</string>
+			<key>label</key>
+			<string>Background Color</string>
+			<key>surface</key>
+			<string>di</string>
+			<key>toggleKey</key>
+			<string>diBackgroundEnabled</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Subtitle Opacity is how dim the artist line is relative to the title, on every surface.</string>
+			<key>label</key>
+			<string>Behavior</string>
+			<key>surface</key>
+			<string>common</string>
 		</dict>
 		<dict>
 			<key>cell</key>
 			<string>PSStaticTextCell</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
+			<key>surface</key>
+			<string>common</string>
 		</dict>
 		<dict>
+			<key>PostNotification</key>
+			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
 			<key>cell</key>
 			<string>PSSliderCell</string>
+			<key>default</key>
+			<real>0.6</real>
 			<key>defaults</key>
 			<string>com.satoshiinu.nowplayingcolor</string>
 			<key>key</key>
 			<string>subtitleOpacity</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>default</key>
-			<real>0.6</real>
-			<key>min</key>
-			<real>0.0</real>
 			<key>max</key>
 			<real>1.0</real>
+			<key>min</key>
+			<real>0.0</real>
 			<key>showValue</key>
 			<true/>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
+			<key>surface</key>
+			<string>common</string>
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSButtonCell</string>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string></string>
+			<key>surface</key>
+			<string>common</string>
+		</dict>
+		<dict>
 			<key>action</key>
 			<string>respring</string>
+			<key>cell</key>
+			<string>PSButtonCell</string>
 			<key>label</key>
 			<string>Respring</string>
+			<key>surface</key>
+			<string>common</string>
 		</dict>
 	</array>
 	<key>title</key>

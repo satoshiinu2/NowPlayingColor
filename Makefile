@@ -6,7 +6,7 @@ include $(THEOS)/makefiles/common.mk
 TWEAK_NAME = NowPlayingColor
 NowPlayingColor_FILES = Sources/Tweak.xm
 NowPlayingColor_CFLAGS = -fobjc-arc
-NowPlayingColor_FRAMEWORKS = UIKit QuartzCore
+NowPlayingColor_FRAMEWORKS = UIKit QuartzCore CoreGraphics CoreImage
 NowPlayingColor_USE_MODULES = 0
 
 include $(THEOS_MAKE_PATH)/tweak.mk

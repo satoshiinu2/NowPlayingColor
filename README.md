@@ -4,8 +4,6 @@ A jailbreak tweak that lets you pick the text and icon colors of the
 Lock Screen Now Playing player from Settings, using the stock system
 color picker (`UIColorWell`, no Alderis dependency).
 
-<p align="center"><img src="docs/screenshot.jpg" width="500" alt="Lock Screen Now Playing player with red text and icons"></p>
-
 The stock player derives its foreground color from the wallpaper /
 glass luminance. With a glass tweak such as Liquidass that can leave
 black text and icons on a bright glass card (or the reverse), with no
@@ -14,21 +12,37 @@ colors instead.
 
 ## Settings
 
-Settings > NowPlayingColor:
+Settings > NowPlayingColor, split by surface with a segmented
+control: **Lock Screen**, **Control Center**, and **Island**
+(Dynamic Island) each have their
+own settings, and options that do not apply (a disabled surface,
+or the picked colors while Color From Artwork is on) are dimmed.
 
-- **Enabled** — master switch. Turning it off fully restores the
-  stock colors after a respring.
+Per surface:
+
+- **Enabled** — Lock Screen on by default, Control Center off.
+  Turning a surface off fully restores its stock colors after a
+  respring.
+- **Color From Artwork** — fill the text with the album artwork
+  itself as a pattern (blurred and brightened), like the waveform
+  masks the cover into its dots; icons take the cover's average
+  color. Off by default.
 - **Text Color** — title, artist, and elapsed/remaining time labels.
   The artist line keeps its dimmer alpha relative to the title.
 - **Icon Color** — transport buttons, AirPlay/waveform icons, and
   the seek bar.
-- **Lock Screen Only** — on by default. Turn it off to also recolor
-  the Control Center player.
-- **Advanced > Subtitle Opacity** — how dim the artist line is
-  relative to the title (default 0.6).
+- **Background Color** — painted behind the player's content.
+  Black by default; clear leaves the stock glass, a translucent
+  color tints it. Each color row has its own switch; off leaves
+  that element stock.
 
-Color changes apply immediately, no respring needed. Defaults are
-white for both colors.
+Shared:
+
+- **Subtitle Opacity** — how dim the artist line is relative to
+  the title (default 0.6).
+
+Color changes apply immediately, no respring needed. Text and icon
+default to `#E22400`; background defaults to black.
 
 ## How it works
 

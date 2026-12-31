@@ -1,13 +1,112 @@
 #import "NPCPrefsRootListController.h"
+#import <Preferences/PSSpecifier.h>
 #include <spawn.h>
+
+// The settings page is split by surface with a segmented control:
+// [Lock Screen | Control Center]. Each surface has its own
+// Enabled switch, artwork toggle, and colors; shared items
+// (subtitle opacity, respring) always show. Options that do not
+// apply right now -- everything under a disabled surface, and the
+// picked text/icon colors while Color From Artwork is on -- are
+// dimmed and non-interactive instead of hidden, so the layout
+// does not jump around.
+
+static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
+
+@interface NPCPrefsRootListController ()
+@property (nonatomic, strong) NSArray *allSpecifiers;
+@property (nonatomic, strong) UISegmentedControl *surfaceControl;
+@end
 
 @implementation NPCPrefsRootListController
 
+- (NSString *)selectedSurface {
+    switch (self.surfaceControl.selectedSegmentIndex) {
+        case 1: return @"cc";
+        case 2: return @"di";
+        default: return @"lock";
+    }
+}
+
+- (NSString *)keyForSurface:(NSString *)surface suffix:(NSString *)suffix {
+    if ([surface isEqualToString:@"lock"]) {
+        return suffix;
+    }
+    return [surface stringByAppendingString:
+        [[[suffix substringToIndex:1] uppercaseString]
+            stringByAppendingString:[suffix substringFromIndex:1]]];
+}
+
+- (BOOL)boolPreference:(NSString *)key defaultValue:(BOOL)defaultValue {
+    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                          (__bridge CFStringRef)NPCPrefsDomain);
+    if (value == NULL) {
+        return defaultValue;
+    }
+    BOOL result = CFBooleanGetValue((CFBooleanRef)value);
+    CFRelease(value);
+    return result;
+}
+
 - (NSArray *)specifiers {
     if (!_specifiers) {
-        _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        if (!self.allSpecifiers) {
+            self.allSpecifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+        }
+        NSString *surface = [self selectedSurface];
+        BOOL surfaceEnabled = [self boolPreference:[surface isEqualToString:@"lock"] ? @"lockEnabled"
+                                                                                       : [self keyForSurface:surface suffix:@"enabled"]
+                                      defaultValue:[surface isEqualToString:@"lock"]];
+        BOOL artwork = [self boolPreference:[self keyForSurface:surface suffix:@"artworkColor"]
+                               defaultValue:NO];
+        NSMutableArray *visible = [NSMutableArray array];
+        for (PSSpecifier *specifier in self.allSpecifiers) {
+            NSString *itemSurface = [specifier propertyForKey:@"surface"];
+            if (![itemSurface isEqualToString:surface] && ![itemSurface isEqualToString:@"common"]) {
+                continue;
+            }
+            NSString *key = [specifier propertyForKey:@"key"];
+            BOOL isEnabledSwitch = [key hasSuffix:@"Enabled"];
+            BOOL isPickedColor = [key hasSuffix:@"TextColor"] || [key hasSuffix:@"IconColor"];
+            BOOL itemEnabled = YES;
+            if ([itemSurface isEqualToString:surface] && !isEnabledSwitch) {
+                if (!surfaceEnabled || (artwork && isPickedColor)) {
+                    itemEnabled = NO;
+                }
+            }
+            [specifier setProperty:@(itemEnabled) forKey:@"enabled"];
+            [visible addObject:specifier];
+        }
+        _specifiers = visible;
     }
     return _specifiers;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.surfaceControl = [[UISegmentedControl alloc] initWithItems:@[@"Lock Screen", @"Control Center", @"Island"]];
+    self.surfaceControl.selectedSegmentIndex = 0;
+    [self.surfaceControl addTarget:self
+                            action:@selector(surfaceChanged:)
+                  forControlEvents:UIControlEventValueChanged];
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.table.bounds.size.width, 52.0)];
+    self.surfaceControl.frame = CGRectMake(16.0, 10.0, header.bounds.size.width - 32.0, 32.0);
+    self.surfaceControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    [header addSubview:self.surfaceControl];
+    self.table.tableHeaderView = header;
+}
+
+- (void)surfaceChanged:(UISegmentedControl *)control {
+    [self reloadSpecifiers];
+}
+
+- (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
+    [super setPreferenceValue:value specifier:specifier];
+    NSString *key = [specifier propertyForKey:@"key"];
+    if ([key hasSuffix:@"Enabled"] || [key hasSuffix:@"ArtworkColor"] ||
+        [key isEqualToString:@"artworkColor"]) {
+        [self reloadSpecifiers];
+    }
 }
 
 - (void)respring {

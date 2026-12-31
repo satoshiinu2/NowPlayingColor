@@ -6,18 +6,18 @@ static NSString *const NPCPrefsChangedNotification = @"com.satoshiinu.nowplaying
 
 static UIColor *NPCColorFromHex(NSString *hex) {
     if (![hex isKindOfClass:[NSString class]]) {
-        return [UIColor whiteColor];
+        return nil;
     }
     NSString *value = [hex stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if ([value hasPrefix:@"#"]) {
         value = [value substringFromIndex:1];
     }
     if (value.length != 6 && value.length != 8) {
-        return [UIColor whiteColor];
+        return nil;
     }
     unsigned int rgba = 0;
     if (![[NSScanner scannerWithString:value] scanHexInt:&rgba]) {
-        return [UIColor whiteColor];
+        return nil;
     }
     if (value.length == 6) {
         rgba = (rgba << 8) | 0xFF;
@@ -45,6 +45,7 @@ static NSString *NPCHexFromColor(UIColor *color) {
 
 @interface NPCColorCell ()
 @property (nonatomic, strong) UIColorWell *colorWell;
+@property (nonatomic, strong) UISwitch *toggle;
 @end
 
 @implementation NPCColorCell
@@ -58,6 +59,11 @@ static NSString *NPCHexFromColor(UIColor *color) {
         _colorWell.title = specifier.name;
         [_colorWell addTarget:self action:@selector(colorWellChanged:) forControlEvents:UIControlEventValueChanged];
         [self.contentView addSubview:_colorWell];
+        // Per-element switch: off leaves this element stock (e.g.
+        // recolor text/icons but not the background, or reverse).
+        _toggle = [[UISwitch alloc] initWithFrame:CGRectZero];
+        [_toggle addTarget:self action:@selector(toggleChanged:) forControlEvents:UIControlEventValueChanged];
+        [self.contentView addSubview:_toggle];
         [self refreshColorWell];
     }
     return self;
@@ -75,7 +81,40 @@ static NSString *NPCHexFromColor(UIColor *color) {
     CFStringRef domain = (__bridge CFStringRef)NPCPrefsDomain;
     CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key, domain);
     NSString *hex = CFBridgingRelease(value);
-    self.colorWell.selectedColor = NPCColorFromHex(hex);
+    UIColor *color = NPCColorFromHex(hex);
+    if (color == nil) {
+        color = NPCColorFromHex([self.specifier propertyForKey:@"defaultHex"]);
+    }
+    self.colorWell.selectedColor = color ?: [UIColor whiteColor];
+    NSString *toggleKey = [self.specifier propertyForKey:@"toggleKey"];
+    BOOL enabled = YES;
+    if (toggleKey.length > 0) {
+        CFPropertyListRef toggleValue = CFPreferencesCopyAppValue((__bridge CFStringRef)toggleKey, domain);
+        if (toggleValue != NULL) {
+            enabled = CFBooleanGetValue((CFBooleanRef)toggleValue);
+            CFRelease(toggleValue);
+        }
+    }
+    self.toggle.hidden = toggleKey.length == 0;
+    self.toggle.on = enabled;
+    self.colorWell.enabled = enabled;
+    self.colorWell.alpha = enabled ? 1.0 : 0.35;
+}
+
+- (void)toggleChanged:(UISwitch *)toggle {
+    NSString *toggleKey = [self.specifier propertyForKey:@"toggleKey"];
+    if (toggleKey.length == 0) {
+        return;
+    }
+    CFStringRef domain = (__bridge CFStringRef)NPCPrefsDomain;
+    CFPreferencesSetAppValue((__bridge CFStringRef)toggleKey,
+                             toggle.on ? kCFBooleanTrue : kCFBooleanFalse,
+                             domain);
+    CFPreferencesAppSynchronize(domain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         (__bridge CFStringRef)NPCPrefsChangedNotification,
+                                         NULL, NULL, YES);
+    [self refreshColorWell];
 }
 
 - (void)colorWellChanged:(UIColorWell *)well {
@@ -99,9 +138,13 @@ static NSString *NPCHexFromColor(UIColor *color) {
     CGFloat width = MAX(wellSize.width, 44.0);
     CGFloat height = MAX(wellSize.height, 32.0);
     CGRect bounds = self.contentView.bounds;
+    CGFloat toggleWidth = self.toggle.hidden ? 0.0 : 51.0;
     self.colorWell.frame = CGRectMake(bounds.size.width - width - 16.0,
                                       (bounds.size.height - height) / 2.0,
                                       width, height);
+    self.toggle.frame = CGRectMake(bounds.size.width - width - toggleWidth - 28.0,
+                                   (bounds.size.height - 31.0) / 2.0,
+                                   toggleWidth, 31.0);
 }
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {

@@ -1,5 +1,11 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreImage/CoreImage.h>
+#import <objc/runtime.h>
+
+@interface CAFilter : NSObject
++ (instancetype)filterWithName:(NSString *)name;
+@end
 
 // NowPlayingColor
 //
@@ -29,10 +35,113 @@
 static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
 static NSString *const NPCPrefsChangedNotification = @"com.satoshiinu.nowplayingcolor/prefschanged";
 
-static BOOL NPCEnabled = YES;
-static BOOL NPCLockScreenOnly = YES;
-static UIColor *NPCTextColor = nil;
-static UIColor *NPCIconColor = nil;
+// Settings are per surface: the Lock Screen player and the
+// Control Center player each have their own enabled switch,
+// colors, background, and artwork toggle.
+typedef struct {
+    BOOL enabled;
+    BOOL artwork;
+    // Per-element switches: e.g. recolor text/icons but leave the
+    // background stock, or the reverse.
+    BOOL textEnabled;
+    BOOL iconEnabled;
+    BOOL backgroundEnabled;
+    UIColor *textColor;
+    UIColor *iconColor;
+    UIColor *backgroundColor;
+} NPCSurfaceSettings;
+
+static NPCSurfaceSettings NPCLockSettings;
+static NPCSurfaceSettings NPCControlCenterSettings;
+static NPCSurfaceSettings NPCIslandSettings;
+static UIColor *NPCArtworkColor = nil;
+static UIColor *NPCArtworkSolidColor = nil;
+static UIImage *NPCLastArtworkSource = nil;
+
+// The waveform looks good because its artwork is enlarged,
+// blurred, saturated, and lifted by a lighten layer before the
+// bars mask it. Filling text/icons with the raw artwork instead
+// shows the jacket's own text and artwork shapes. So bake the
+// same treatment into the pattern image: enlarge, strong blur,
+// saturation up, gamma lift. Processed once per track.
+static UIColor *NPCProcessedArtworkColor(UIImage *image) {
+    if (image == nil) {
+        return nil;
+    }
+    if (image == NPCLastArtworkSource && NPCArtworkColor != nil) {
+        return NPCArtworkColor;
+    }
+    CIImage *input = [CIImage imageWithCGImage:image.CGImage];
+    if (input == nil) {
+        return nil;
+    }
+    // Enlarge first so the blur eats detail, not just edges.
+    CIFilter *scale = [CIFilter filterWithName:@"CILanczosScaleTransform"];
+    [scale setValue:input forKey:kCIInputImageKey];
+    [scale setValue:@3.0 forKey:kCIInputScaleKey];
+    CIImage *enlarged = scale.outputImage ?: input;
+
+    // Clamp edges first: unclamped blur spreads transparent
+    // black inward and the whole pattern goes dark.
+    CIFilter *clamp = [CIFilter filterWithName:@"CIAffineClamp"];
+    [clamp setValue:enlarged forKey:kCIInputImageKey];
+    CIImage *clamped = clamp.outputImage ?: enlarged;
+
+    CIFilter *blur = [CIFilter filterWithName:@"CIGaussianBlur"];
+    [blur setValue:clamped forKey:kCIInputImageKey];
+    [blur setValue:@20.0 forKey:kCIInputRadiusKey];
+    CIImage *blurred = blur.outputImage ?: enlarged;
+
+    CIFilter *controls = [CIFilter filterWithName:@"CIColorControls"];
+    [controls setValue:blurred forKey:kCIInputImageKey];
+    [controls setValue:@2.0 forKey:kCIInputSaturationKey];
+    [controls setValue:@0.05 forKey:kCIInputBrightnessKey];
+    CIImage *saturated = controls.outputImage ?: blurred;
+
+    // Lighten-layer equivalent: lift dark jackets so text stays
+    // readable on the black card.
+    CIFilter *gamma = [CIFilter filterWithName:@"CIGammaAdjust"];
+    [gamma setValue:saturated forKey:kCIInputImageKey];
+    [gamma setValue:@0.8 forKey:@"inputPower"];
+    CIImage *lifted = gamma.outputImage ?: saturated;
+
+    // Crop the center at player size so the pattern reads as one
+    // gradient across the card instead of tiling small.
+    CGRect extent = enlarged.extent;
+    CGFloat width = MIN(extent.size.width, 750.0);
+    CGFloat height = MIN(extent.size.height, 420.0);
+    CGRect crop = CGRectMake(extent.origin.x + (extent.size.width - width) / 2.0,
+                             extent.origin.y + (extent.size.height - height) / 2.0,
+                             width, height);
+    static CIContext *context = nil;
+    if (context == nil) {
+        context = [CIContext contextWithOptions:nil];
+    }
+    CGImageRef rendered = [context createCGImage:lifted fromRect:crop];
+    if (rendered == NULL) {
+        return nil;
+    }
+    UIImage *processed = [UIImage imageWithCGImage:rendered];
+    CGImageRelease(rendered);
+
+    CIFilter *average = [CIFilter filterWithName:@"CIAreaAverage"];
+    [average setValue:lifted forKey:kCIInputImageKey];
+    [average setValue:[CIVector vectorWithCGRect:crop] forKey:kCIInputExtentKey];
+    CIImage *averageImage = average.outputImage;
+    if (averageImage != nil) {
+        uint8_t pixel[4] = {0, 0, 0, 255};
+        [context render:averageImage toBitmap:pixel rowBytes:4
+                 bounds:CGRectMake(0, 0, 1, 1)
+                 format:kCIFormatRGBA8
+             colorSpace:CGColorSpaceCreateDeviceRGB()];
+        NPCArtworkSolidColor = [UIColor colorWithRed:pixel[0] / 255.0
+                                                green:pixel[1] / 255.0
+                                                 blue:pixel[2] / 255.0
+                                                alpha:1.0];
+    }
+    NPCLastArtworkSource = image;
+    return [UIColor colorWithPatternImage:processed];
+}
 static CGFloat NPCSubtitleOpacity = 0.6;
 static NSDate *NPCLastPrefsFileDate = nil;
 
@@ -71,7 +180,7 @@ static NSDictionary *NPCLoadPrefsDictionary(void) {
     // domain instead of our domain (verified on device), while the
     // Preferences directory is readable there, so the file the
     // Settings bundle writes is the reliable source.
-    NSArray<NSString *> *keys = @[@"enabled", @"textColor", @"iconColor", @"lockScreenOnly", @"subtitleOpacity"];
+    NSArray<NSString *> *keys = @[@"enabled", @"lockScreenOnly", @"lockEnabled", @"textColor", @"iconColor", @"backgroundColor", @"artworkColor", @"ccEnabled", @"ccTextColor", @"ccIconColor", @"ccBackgroundColor", @"ccArtworkColor", @"textEnabled", @"iconEnabled", @"backgroundEnabled", @"ccTextEnabled", @"ccIconEnabled", @"ccBackgroundEnabled", @"diEnabled", @"diArtworkColor", @"diTextColor", @"diIconColor", @"diBackgroundColor", @"diTextEnabled", @"diIconEnabled", @"diBackgroundEnabled", @"subtitleOpacity"];
     NSMutableDictionary *merged = [NSMutableDictionary dictionary];
     NSDictionary *fromSuite = [[[NSUserDefaults alloc] initWithSuiteName:NPCPrefsDomain] dictionaryRepresentation];
     for (NSString *key in keys) {
@@ -96,43 +205,158 @@ static NSDictionary *NPCLoadPrefsDictionary(void) {
 
 static void NPCReloadPrefs(void) {
     NSDictionary *prefs = NPCLoadPrefsDictionary();
+    UIColor *defaultAccent = NPCColorFromHex(@"#E22400FF", [UIColor whiteColor]);
+    UIColor *defaultBackground = NPCColorFromHex(@"#000000FF", [UIColor blackColor]);
 
-    NSNumber *enabled = prefs[@"enabled"];
-    NPCEnabled = enabled ? enabled.boolValue : YES;
+    // Migration: the old global Enabled becomes the Lock Screen
+    // switch, and Lock Screen Only on means Control Center starts
+    // disabled.
+    NSNumber *lockEnabled = prefs[@"lockEnabled"] ?: prefs[@"enabled"];
+    NPCLockSettings.enabled = lockEnabled ? lockEnabled.boolValue : YES;
+    NPCLockSettings.artwork = [prefs[@"artworkColor"] boolValue];
+    NPCLockSettings.textColor = NPCColorFromHex(prefs[@"textColor"], defaultAccent);
+    NPCLockSettings.iconColor = NPCColorFromHex(prefs[@"iconColor"], defaultAccent);
+    NPCLockSettings.backgroundColor = NPCColorFromHex(prefs[@"backgroundColor"], defaultBackground);
+    NPCLockSettings.textEnabled = prefs[@"textEnabled"] ? [prefs[@"textEnabled"] boolValue] : YES;
+    NPCLockSettings.iconEnabled = prefs[@"iconEnabled"] ? [prefs[@"iconEnabled"] boolValue] : YES;
+    NPCLockSettings.backgroundEnabled = prefs[@"backgroundEnabled"] ? [prefs[@"backgroundEnabled"] boolValue] : YES;
 
-    NSNumber *lockScreenOnly = prefs[@"lockScreenOnly"];
-    NPCLockScreenOnly = lockScreenOnly ? lockScreenOnly.boolValue : YES;
+    NSNumber *ccEnabled = prefs[@"ccEnabled"];
+    if (ccEnabled != nil) {
+        NPCControlCenterSettings.enabled = ccEnabled.boolValue;
+    } else {
+        NSNumber *lockScreenOnly = prefs[@"lockScreenOnly"];
+        NPCControlCenterSettings.enabled = lockScreenOnly ? !lockScreenOnly.boolValue : NO;
+    }
+    NPCControlCenterSettings.artwork = [prefs[@"ccArtworkColor"] boolValue];
+    NPCControlCenterSettings.textColor = NPCColorFromHex(prefs[@"ccTextColor"], defaultAccent);
+    NPCControlCenterSettings.iconColor = NPCColorFromHex(prefs[@"ccIconColor"], defaultAccent);
+    NPCControlCenterSettings.backgroundColor = NPCColorFromHex(prefs[@"ccBackgroundColor"], defaultBackground);
+    NPCControlCenterSettings.textEnabled = prefs[@"ccTextEnabled"] ? [prefs[@"ccTextEnabled"] boolValue] : YES;
+    NPCControlCenterSettings.iconEnabled = prefs[@"ccIconEnabled"] ? [prefs[@"ccIconEnabled"] boolValue] : YES;
+    NPCControlCenterSettings.backgroundEnabled = prefs[@"ccBackgroundEnabled"] ? [prefs[@"ccBackgroundEnabled"] boolValue] : YES;
 
-    NPCTextColor = NPCColorFromHex(prefs[@"textColor"], [UIColor whiteColor]);
-    NPCIconColor = NPCColorFromHex(prefs[@"iconColor"], [UIColor whiteColor]);
+    NPCIslandSettings.enabled = [prefs[@"diEnabled"] boolValue];
+    NPCIslandSettings.artwork = [prefs[@"diArtworkColor"] boolValue];
+    NPCIslandSettings.textColor = NPCColorFromHex(prefs[@"diTextColor"], defaultAccent);
+    NPCIslandSettings.iconColor = NPCColorFromHex(prefs[@"diIconColor"], defaultAccent);
+    NPCIslandSettings.backgroundColor = NPCColorFromHex(prefs[@"diBackgroundColor"], defaultBackground);
+    NPCIslandSettings.textEnabled = prefs[@"diTextEnabled"] ? [prefs[@"diTextEnabled"] boolValue] : YES;
+    NPCIslandSettings.iconEnabled = prefs[@"diIconEnabled"] ? [prefs[@"diIconEnabled"] boolValue] : YES;
+    NPCIslandSettings.backgroundEnabled = prefs[@"diBackgroundEnabled"] ? [prefs[@"diBackgroundEnabled"] boolValue] : YES;
 
     NSNumber *subtitleOpacity = prefs[@"subtitleOpacity"];
     NPCSubtitleOpacity = subtitleOpacity ? MIN(MAX(subtitleOpacity.doubleValue, 0.0), 1.0) : 0.6;
 }
 
-// A view is in scope when it sits inside a Now Playing / media
-// controls subtree. With Lock Screen Only on (the default), the
-// subtree must also live on the cover sheet, so Control Center's
-// player keeps its stock colors.
-static BOOL NPCViewInScope(UIView *view) {
-    if (!NPCEnabled || view == nil) {
-        return NO;
+// With Color From Artwork on, text and icons are filled with the
+// album artwork itself (pattern color, like the waveform masks
+// the artwork into its dots) instead of the picked colors.
+typedef NS_ENUM(NSInteger, NPCSurface) {
+    NPCSurfaceNone = 0,
+    NPCSurfaceLockScreen,
+    NPCSurfaceControlCenter,
+    NPCSurfaceIsland,
+};
+
+static NPCSurface NPCSurfaceForView(UIView *view);
+static NPCSurfaceSettings *NPCSettingsForSurface(NPCSurface surface) {
+    switch (surface) {
+        case NPCSurfaceControlCenter: return &NPCControlCenterSettings;
+        case NPCSurfaceIsland: return &NPCIslandSettings;
+        default: return &NPCLockSettings;
+    }
+}
+
+static UIColor *NPCEffectivePatternColor(UIView *view);
+
+static UIColor *NPCEffectiveTextColor(UIView *view) {
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(view));
+    return (settings->artwork && NPCArtworkColor != nil) ? NPCArtworkColor : settings->textColor;
+}
+
+static UIColor *NPCEffectiveIconColor(UIView *view) {
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(view));
+    // Glyphs (CAPackage) ignore pattern colors and stay white,
+    // so icons take the processed artwork's average color.
+    return (settings->artwork && NPCArtworkSolidColor != nil) ? NPCArtworkSolidColor : settings->iconColor;
+}
+
+static UIColor *NPCEffectivePatternColor(UIView *view) {
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(view));
+    return (settings->artwork && NPCArtworkColor != nil) ? NPCArtworkColor : settings->iconColor;
+}
+
+static void NPCReapplyEverywhere(void);
+
+static void NPCScheduleReapply(void) {
+    // No coalescing guard: a track skip during the window must
+    // not be dropped (that made button skips update late).
+    // A few passes: the first can land before the player is in
+    // its window, later ones catch it once visible and after
+    // the system reapplies its own styling.
+    for (NSNumber *delay in @[@0.0, @0.15, @0.5, @1.2]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                                     (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NPCReapplyEverywhere();
+        });
+    }
+}
+
+// Artwork changed (track skip, including the 3D flip animation
+// in MRUArtworkView): process now and reapply right away.
+static void NPCArtworkImageChanged(UIImage *image) {
+    if (image == nil) {
+        return;
+    }
+    UIColor *pattern = NPCProcessedArtworkColor(image);
+    if (pattern != nil) {
+        NPCArtworkColor = pattern;
+    }
+    NPCScheduleReapply();
+}
+
+
+// Which player a view belongs to. The Lock Screen player lives
+// under a cover sheet ancestor; the Control Center player is the
+// media-controls subtree in SpringBoard. The Dynamic Island
+// activity player is neither and stays stock.
+static NPCSurface NPCSurfaceForView(UIView *view) {
+    if (view == nil) {
+        return NPCSurfaceNone;
     }
     BOOL inMediaControls = NO;
-    BOOL inCoverSheet = NO;
     for (UIView *current = view; current != nil; current = current.superview) {
         NSString *className = NSStringFromClass([current class]);
+        if ([className containsString:@"Activity"]) {
+            return NPCSurfaceIsland;
+        }
+        if ([className containsString:@"CoverSheet"]) {
+            return NPCSurfaceLockScreen;
+        }
         if ([className containsString:@"NowPlaying"] || [className containsString:@"MediaControls"]) {
             inMediaControls = YES;
         }
-        if ([className containsString:@"CoverSheet"]) {
-            inCoverSheet = YES;
-        }
-        if (inMediaControls && (inCoverSheet || !NPCLockScreenOnly)) {
-            return YES;
-        }
     }
-    return inMediaControls && !NPCLockScreenOnly;
+    return inMediaControls ? NPCSurfaceControlCenter : NPCSurfaceNone;
+}
+
+static BOOL NPCViewInScope(UIView *view) {
+    NPCSurface surface = NPCSurfaceForView(view);
+    return surface != NPCSurfaceNone && NPCSettingsForSurface(surface)->enabled;
+}
+
+static BOOL NPCAnySurfaceEnabled(void) {
+    return NPCLockSettings.enabled || NPCControlCenterSettings.enabled || NPCIslandSettings.enabled;
+}
+
+static BOOL NPCTextEnabledForView(UIView *view) {
+    return NPCViewInScope(view) && NPCSettingsForSurface(NPCSurfaceForView(view))->textEnabled;
+}
+
+static BOOL NPCIconEnabledForView(UIView *view) {
+    return NPCViewInScope(view) && NPCSettingsForSurface(NPCSurfaceForView(view))->iconEnabled;
 }
 
 // Title gets the chosen color exactly; the subtitle gets it at the
@@ -156,15 +380,22 @@ static BOOL NPCIsSubtitleLabel(UIView *view) {
 static UIColor *NPCAdjustedTextColorForLabel(UIView *label, UIColor *original) {
     (void)original;
     CGFloat factor = NPCIsSubtitleLabel(label) ? NPCSubtitleOpacity : 1.0;
+    UIColor *color = NPCEffectiveTextColor(label);
     CGFloat cr, cg, cb, ca;
-    [NPCTextColor getRed:&cr green:&cg blue:&cb alpha:&ca];
+    if (![color getRed:&cr green:&cg blue:&cb alpha:&ca]) {
+        // Pattern color (artwork fill): fade the pattern itself.
+        return [color colorWithAlphaComponent:factor];
+    }
     return [UIColor colorWithRed:cr green:cg blue:cb alpha:ca * factor];
 }
 
-static UIColor *NPCTrackColor(void) {
+static UIColor *NPCTrackColor(UIView *view) {
+    UIColor *color = NPCEffectiveIconColor(view);
     CGFloat alpha = 1.0;
-    [NPCIconColor getRed:NULL green:NULL blue:NULL alpha:&alpha];
-    return [NPCIconColor colorWithAlphaComponent:0.3 * alpha];
+    if (![color getRed:NULL green:NULL blue:NULL alpha:&alpha]) {
+        return [color colorWithAlphaComponent:0.3];
+    }
+    return [color colorWithAlphaComponent:0.3 * alpha];
 }
 
 // MRUSlider (seek bar and volume) is a UIControl, not a UISlider.
@@ -176,10 +407,10 @@ static void NPCApplyToMRUSlider(UIView *slider) {
         if ([subview class] != [UIView class]) {
             continue;
         }
-        subview.backgroundColor = NPCTrackColor();
+        subview.backgroundColor = NPCTrackColor(slider);
         for (UIView *fill in subview.subviews) {
             if ([fill class] == [UIView class]) {
-                fill.backgroundColor = NPCIconColor;
+                fill.backgroundColor = NPCEffectivePatternColor(slider);
             }
         }
     }
@@ -227,64 +458,134 @@ static BOOL NPCIsMRUSlider(UIView *view) {
            [NSStringFromClass([view class]) containsString:@"Slider"];
 }
 
-static void NPCApplyToSubtree(UIView *view) {
-    if (!NPCEnabled || view == nil) {
+// The card background itself is not a view inside the player: the
+// glass/material sits behind the MediaRemoteUI window (verified by
+// hierarchy dump -- no background view in MRUNowPlayingView). So a
+// background color is painted by our own view inserted behind the
+// player's content. Default is opaque black (the user's chosen
+// look with the red foreground); clear leaves the stock glass
+// untouched, a translucent color tints it.
+static const NSInteger NPCBackgroundViewTag = 0x4E504342; // 'NPCB'
+
+static void NPCApplyBackground(UIView *playerView) {
+    UIView *background = [playerView viewWithTag:NPCBackgroundViewTag];
+    NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(playerView));
+    UIColor *backgroundColor = settings->backgroundColor;
+    CGFloat alpha = 0.0;
+    [backgroundColor getRed:NULL green:NULL blue:NULL alpha:&alpha];
+    if (!settings->backgroundEnabled || alpha <= 0.001) {
+        [background removeFromSuperview];
         return;
     }
-    NPCStripVibrantFilter(view);
-    NSString *className = NSStringFromClass([view class]);
-    if ([className containsString:@"Waveform"] &&
-        [view respondsToSelector:@selector(setFillColor:)]) {
-        [view performSelector:@selector(setFillColor:) withObject:NPCIconColor];
+    if (background == nil) {
+        background = [[UIView alloc] initWithFrame:playerView.bounds];
+        background.tag = NPCBackgroundViewTag;
+        background.userInteractionEnabled = NO;
+        background.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        background.layer.cornerRadius = 24.0;
+        background.layer.masksToBounds = YES;
+        [playerView insertSubview:background atIndex:0];
     }
-    if ([className containsString:@"CAPackage"]) {
+    if (!CGRectEqualToRect(background.frame, playerView.bounds)) {
+        background.frame = playerView.bounds;
+    }
+    background.backgroundColor = backgroundColor;
+}
+
+static void NPCReapplyEverywhere(void);
+
+
+static void NPCApplyToSubtree(UIView *view) {
+    if (!NPCAnySurfaceEnabled() || view == nil) {
+        return;
+    }
+    // Strip the vibrant filter only for elements being recolored;
+    // a stock element keeps its stock rendering.
+    NSString *className = NSStringFromClass([view class]);
+    if (![className containsString:@"Waveform"] &&
+        ([view isKindOfClass:[UILabel class]] ? NPCTextEnabledForView(view) : NPCIconEnabledForView(view))) {
+        NPCStripVibrantFilter(view);
+    }
+    if ([className containsString:@"Waveform"] &&
+        [view respondsToSelector:@selector(artworkImage)]) {
+        // Read-only: the waveform's own artwork image, applied
+        // to everything else as a pattern color.
+        UIImage *image = [view performSelector:@selector(artworkImage)];
+        UIColor *pattern = NPCProcessedArtworkColor(image);
+        if (pattern != nil && pattern != NPCArtworkColor) {
+            NPCArtworkColor = pattern;
+            NPCScheduleReapply();
+        }
+        // The bars carry a vibrantColorMatrix filter that derives
+        // their color from the backdrop; on our black card that
+        // renders them near-black, and stripping it leaves them
+        // white. Fill them with the solid artwork color instead.
+        if (NPCIconEnabledForView(view) && NPCArtworkSolidColor != nil) {
+            if ([view respondsToSelector:@selector(setFillColor:)]) {
+                [view performSelector:@selector(setFillColor:)
+                           withObject:NPCArtworkSolidColor];
+            }
+            // Bars are white views with a vibrant filter; paint
+            // them the solid color and drop the filter.
+            NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithArray:view.subviews];
+            while (stack.count > 0) {
+                UIView *sub = stack.lastObject;
+                [stack removeLastObject];
+                if ([sub class] == [UIView class] && sub.backgroundColor != nil) {
+                    NPCStripVibrantFilter(sub);
+                    sub.backgroundColor = NPCArtworkSolidColor;
+                }
+                [stack addObjectsFromArray:sub.subviews];
+            }
+        }
+        return;
+    }
+    if (([className isEqualToString:@"MRUNowPlayingView"] || [className isEqualToString:@"MRUActivityNowPlayingView"]) && NPCViewInScope(view)) {
+        NPCApplyBackground(view);
+    }
+    if ([className containsString:@"CAPackage"] && NPCIconEnabledForView(view)) {
         // The visible transport glyphs are MRUCAPackageViews, not
         // the buttons' (hidden) image views; the system tints the
         // package view with the stock foreground color directly.
-        view.tintColor = NPCIconColor;
-    } else if ([view isKindOfClass:[UILabel class]]) {
+        view.tintColor = NPCEffectiveIconColor(view);
+    } else if ([view isKindOfClass:[UILabel class]] && NPCTextEnabledForView(view)) {
         UILabel *label = (UILabel *)view;
         label.textColor = NPCAdjustedTextColorForLabel(label, label.textColor);
     } else if ([view isKindOfClass:[UIButton class]]) {
         UIButton *button = (UIButton *)view;
-        button.tintColor = NPCIconColor;
-        [button setTitleColor:NPCTextColor forState:UIControlStateNormal];
-    } else if ([view isKindOfClass:[UIImageView class]]) {
+        if (NPCIconEnabledForView(button)) {
+            button.tintColor = NPCEffectiveIconColor(button);
+        }
+        if (NPCTextEnabledForView(button)) {
+            [button setTitleColor:NPCEffectiveTextColor(button) forState:UIControlStateNormal];
+        }
+    } else if ([view isKindOfClass:[UIImageView class]] && NPCIconEnabledForView(view)) {
         // Template (symbol) images take the tint; album artwork is
         // not a template image and is unaffected.
-        view.tintColor = NPCIconColor;
-    } else if ([view isKindOfClass:[UISlider class]]) {
+        view.tintColor = NPCEffectiveIconColor(view);
+    } else if ([view isKindOfClass:[UISlider class]] && NPCIconEnabledForView(view)) {
         UISlider *slider = (UISlider *)view;
-        slider.tintColor = NPCIconColor;
-        slider.minimumTrackTintColor = NPCIconColor;
-        slider.maximumTrackTintColor = NPCTrackColor();
-        slider.thumbTintColor = NPCIconColor;
-    } else if (NPCIsMRUSlider(view)) {
+        slider.tintColor = NPCEffectivePatternColor(slider);
+        slider.minimumTrackTintColor = NPCEffectivePatternColor(slider);
+        slider.maximumTrackTintColor = NPCTrackColor(slider);
+        slider.thumbTintColor = NPCEffectiveIconColor(slider);
+    } else if (NPCIsMRUSlider(view) && NPCIconEnabledForView(view)) {
         NPCApplyToMRUSlider(view);
-    } else if ([view isKindOfClass:[UIProgressView class]]) {
-        ((UIProgressView *)view).progressTintColor = NPCIconColor;
-    } else if ([view class] == [UIView class] && view.backgroundColor != nil) {
-        // Waveform dots are plain UIViews colored via
-        // backgroundColor (white + vibrant filter stock).
-        for (UIView *ancestor = view.superview; ancestor != nil; ancestor = ancestor.superview) {
-            if ([NSStringFromClass([ancestor class]) containsString:@"Waveform"]) {
-                view.backgroundColor = NPCIconColor;
-                break;
-            }
-            if ([NSStringFromClass([ancestor class]) containsString:@"NowPlaying"]) {
-                break;
-            }
-        }
+    } else if ([view isKindOfClass:[UIProgressView class]] && NPCIconEnabledForView(view)) {
+        ((UIProgressView *)view).progressTintColor = NPCEffectiveIconColor(view);
     }
     for (UIView *subview in view.subviews) {
         NPCApplyToSubtree(subview);
     }
 }
 
+static BOOL NPCApplying = NO;
+
 static void NPCReapplyEverywhere(void) {
-    if (!NPCEnabled) {
+    if (!NPCAnySurfaceEnabled() || NPCApplying) {
         return;
     }
+    NPCApplying = YES;
     NSMutableSet<UIWindow *> *windowSet = [NSMutableSet set];
     for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
         if ([scene isKindOfClass:[UIWindowScene class]]) {
@@ -314,6 +615,7 @@ static void NPCReapplyEverywhere(void) {
             [stack addObjectsFromArray:view.subviews];
         }
     }
+    NPCApplying = NO;
 }
 
 static void NPCPrefsChanged(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
@@ -361,10 +663,12 @@ static void NPCReloadPrefsIfFileChanged(void) {
     }
 }
 
+%group NowPlayingColor
+
 %hook UILabel
 
 - (void)setTextColor:(UIColor *)color {
-    if (NPCViewInScope(self)) {
+    if (NPCTextEnabledForView(self)) {
         color = NPCAdjustedTextColorForLabel(self, color);
     }
     %orig(color);
@@ -372,7 +676,7 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
+    if (self.window != nil && NPCTextEnabledForView(self)) {
         NPCStripVibrantFilter(self);
         self.textColor = NPCAdjustedTextColorForLabel(self, self.textColor);
     }
@@ -383,14 +687,14 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook UIButton
 
 - (void)setTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+    %orig(color);
 }
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
+    if (self.window != nil && NPCIconEnabledForView(self)) {
         NPCStripVibrantFilter(self);
-        self.tintColor = NPCIconColor;
+        self.tintColor = NPCEffectiveIconColor(self);
     }
 }
 
@@ -399,14 +703,14 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook UIImageView
 
 - (void)setTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+    %orig(color);
 }
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
+    if (self.window != nil && NPCIconEnabledForView(self)) {
         NPCStripVibrantFilter(self);
-        self.tintColor = NPCIconColor;
+        self.tintColor = NPCEffectiveIconColor(self);
     }
 }
 
@@ -415,20 +719,20 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook UISlider
 
 - (void)setMinimumTrackTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+    %orig(color);
 }
 
 - (void)setMaximumTrackTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCTrackColor() : color);
+    %orig(NPCIconEnabledForView(self) ? NPCTrackColor(self) : color);
 }
 
 - (void)setThumbTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+    %orig(color);
 }
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
+    if (self.window != nil && NPCIconEnabledForView(self)) {
         NPCApplyToSubtree(self);
     }
 }
@@ -443,18 +747,17 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook UIView
 
 - (void)setBackgroundColor:(UIColor *)color {
-    if (color != nil && NPCEnabled && [self class] == [UIView class]) {
+    if (NPCAnySurfaceEnabled() && [self class] == [UIView class]) {
         NSString *parentName = NSStringFromClass([self.superview class]);
         NSString *grandparentName = NSStringFromClass([self.superview.superview class]);
         if ([parentName containsString:@"Slider"]) {
-            if (NPCViewInScope(self)) {
-                color = NPCTrackColor();
+            if (NPCIconEnabledForView(self)) {
+                color = NPCTrackColor(self);
             }
-        } else if ([grandparentName containsString:@"Slider"] ||
-                   [grandparentName containsString:@"Waveform"]) {
-            // Slider elapsed fill, or a waveform dot.
-            if (NPCViewInScope(self)) {
-                color = NPCIconColor;
+        } else if ([grandparentName containsString:@"Slider"]) {
+            // Slider elapsed fill.
+            if (NPCIconEnabledForView(self)) {
+                color = NPCEffectiveIconColor(self);
             }
         }
     }
@@ -464,10 +767,10 @@ static void NPCReloadPrefsIfFileChanged(void) {
 // Fallback for package views if their own setTintColor: override
 // (hooked separately below) ever goes away.
 - (void)setTintColor:(UIColor *)color {
-    if (NPCEnabled &&
+    if (NPCAnySurfaceEnabled() &&
         [NSStringFromClass([self class]) containsString:@"CAPackage"] &&
-        NPCViewInScope(self)) {
-        color = NPCIconColor;
+        NPCIconEnabledForView(self)) {
+        color = NPCEffectiveIconColor(self);
     }
     %orig(color);
 }
@@ -477,8 +780,8 @@ static void NPCReloadPrefsIfFileChanged(void) {
 // them) cost one nil check.
 - (void)didMoveToWindow {
     %orig;
-    if (NPCEnabled && self.window != nil && self.layer.filters.count > 0 &&
-        NPCViewInScope(self)) {
+    if (NPCAnySurfaceEnabled() && self.window != nil && self.layer.filters.count > 0 &&
+        ([self isKindOfClass:[UILabel class]] ? NPCTextEnabledForView(self) : NPCIconEnabledForView(self))) {
         NPCStripVibrantFilter(self);
     }
 }
@@ -491,9 +794,11 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook CALayer
 
 - (void)setFilters:(NSArray *)filters {
-    if (NPCEnabled && filters.count > 0) {
+    if (NPCAnySurfaceEnabled() && filters.count > 0) {
         id delegate = self.delegate;
-        if ([delegate isKindOfClass:[UIView class]] && NPCViewInScope((UIView *)delegate)) {
+        if ([delegate isKindOfClass:[UIView class]] &&
+            ([delegate isKindOfClass:[UILabel class]] ? NPCTextEnabledForView((UIView *)delegate)
+                                                      : NPCIconEnabledForView((UIView *)delegate))) {
             NSArray *kept = NPCFiltersWithoutVibrant(filters);
             filters = kept.count > 0 ? kept : nil;
         }
@@ -512,13 +817,13 @@ static void NPCReloadPrefsIfFileChanged(void) {
 %hook MRUCAPackageView
 
 - (void)setTintColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+    %orig(color);
 }
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
-        self.tintColor = NPCIconColor;
+    if (self.window != nil && NPCIconEnabledForView(self)) {
+        self.tintColor = NPCEffectiveIconColor(self);
         NPCStripVibrantFilter(self);
     }
 }
@@ -537,14 +842,14 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
+    if (self.window != nil && NPCIconEnabledForView(self)) {
         NPCApplyToSubtree(self);
     }
 }
 
 - (void)layoutSubviews {
     %orig;
-    if (NPCViewInScope(self)) {
+    if (NPCIconEnabledForView(self)) {
         NPCApplyToMRUSlider(self);
     }
 }
@@ -558,15 +863,31 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 %hook MRUWaveformView
 
-- (void)setFillColor:(UIColor *)color {
-    %orig(NPCViewInScope(self) ? NPCIconColor : color);
+- (void)setArtworkImage:(UIImage *)image {
+    %orig;
+    NPCArtworkImageChanged(image);
 }
 
-- (void)didMoveToWindow {
-    %orig;
-    if (self.window != nil && NPCViewInScope(self)) {
-        NPCApplyToSubtree(self);
+- (void)setFillColor:(UIColor *)color {
+    // Track change signal: reapply so the new artwork gets
+    // picked up and processed. The fill color itself is not
+    // used; the processed artwork pattern is.
+    if (color != nil) {
+        NPCScheduleReapply();
     }
+    %orig(color);
+}
+
+%end
+
+@interface MRUArtworkView : UIView
+@end
+
+%hook MRUArtworkView
+
+- (void)setArtworkImage:(UIImage *)image {
+    %orig;
+    NPCArtworkImageChanged(image);
 }
 
 %end
@@ -578,8 +899,68 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 - (void)layoutSubviews {
     %orig;
-    if (NPCEnabled && NPCViewInScope(self)) {
+    if (NPCAnySurfaceEnabled() && NPCViewInScope(self)) {
         NPCReloadPrefsIfFileChanged();
+        NPCApplyBackground(self);
+    }
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window != nil && NPCViewInScope(self)) {
+        NPCReloadPrefsIfFileChanged();
+        NPCApplyToSubtree(self);
+    }
+}
+
+%end
+
+@interface MRUMarqueeLabel : UIView
+@end
+
+%hook MRUMarqueeLabel
+
+// Interaction reapplies visual styling through here, bypassing
+// setTextColor:, which is why colors reverted on tap.
+- (void)mru_applyVisualStylingWithColor:(UIColor *)color alpha:(CGFloat)alpha blendMode:(NSInteger)blendMode {
+    if (NPCViewInScope(self) && NPCTextEnabledForView(self)) {
+        CGFloat factor = self.frame.origin.y > 1.0 ? NPCSubtitleOpacity : 1.0;
+        UIColor *effective = NPCEffectiveTextColor(self);
+        CGFloat cr, cg, cb, ca;
+        if ([effective getRed:&cr green:&cg blue:&cb alpha:&ca]) {
+            %orig(effective, ca * factor, 0);
+        } else {
+            %orig([effective colorWithAlphaComponent:factor], 1.0, 0);
+        }
+        return;
+    }
+    %orig;
+}
+
+%end
+
+%hook MRUCAPackageView
+
+- (void)mru_applyVisualStylingWithColor:(UIColor *)color alpha:(CGFloat)alpha blendMode:(NSInteger)blendMode {
+    if (NPCViewInScope(self) && NPCIconEnabledForView(self)) {
+        %orig(NPCEffectiveIconColor(self), 1.0, 0);
+        return;
+    }
+    %orig;
+}
+
+%end
+
+@interface MRUActivityNowPlayingView : UIView
+@end
+
+%hook MRUActivityNowPlayingView
+
+- (void)layoutSubviews {
+    %orig;
+    if (NPCAnySurfaceEnabled() && NPCViewInScope(self)) {
+        NPCReloadPrefsIfFileChanged();
+        NPCApplyBackground(self);
     }
 }
 
@@ -600,8 +981,16 @@ static void NPCReloadPrefsIfFileChanged(void) {
 
 - (void)layoutSubviews {
     %orig;
-    if (NPCEnabled) {
+    if (NPCAnySurfaceEnabled()) {
         NPCReloadPrefsIfFileChanged();
+        // Appearance does not always move the view to a window;
+        // layout is the reliable signal. Throttled reapply.
+        static NSDate *lastApply = nil;
+        NSDate *now = [NSDate date];
+        if (lastApply == nil || [now timeIntervalSinceDate:lastApply] > 0.5) {
+            lastApply = now;
+            NPCApplyToSubtree(self);
+        }
     }
 }
 
@@ -612,6 +1001,8 @@ static void NPCReloadPrefsIfFileChanged(void) {
         NPCReapplyEverywhere();
     }
 }
+
+%end
 
 %end
 
@@ -629,4 +1020,31 @@ static void NPCReloadPrefsIfFileChanged(void) {
             NPCReapplyEverywhere();
         }];
     }
+    // Delayed hook installation: SpringBoard has to check in with
+    // backboardd shortly after launch, and broad hooks (UIView
+    // layout, CALayer filters, control color setters) firing
+    // throughout the launch layout storm can push it past that
+    // watchdog deadline on a 2 GB device. The player colors do
+    // not matter during the first seconds, so install after
+    // launch has settled, then reapply once so an already-visible
+    // player is colored without waiting for the next layout. The
+    // block runs on the main queue, so it also cannot fire while
+    // the main thread is still inside
+    // applicationDidFinishLaunching:.
+    // Install 3 seconds after launch finishes, with a 20 second
+    // fallback in case the notification never arrives. A plain
+    // fixed delay from load time is not enough: a heavy launch
+    // (tweak install, userspace reboot) can still be inside the
+    // checkin window when it fires.
+    void (^installHooks)(void) = ^{
+        static dispatch_once_t onceToken;
+        dispatch_once(&onceToken, ^{
+            %init(NowPlayingColor);
+            NPCReapplyEverywhere();
+        });
+    };
+    [center addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), installHooks);
+    }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), installHooks);
 }
