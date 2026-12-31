@@ -610,28 +610,6 @@ static void NPCApplyToSubtree(UIView *view) {
                 NPCArtworkColor = pattern;
             }
         }
-        // The bars carry a vibrantColorMatrix filter that derives
-        // their color from the backdrop; on our black card that
-        // renders them near-black, and stripping it leaves them
-        // white. Fill them with the solid artwork color instead.
-        if (NPCIconEnabledForView(view)) {
-            if ([view respondsToSelector:@selector(setFillColor:)]) {
-                [view performSelector:@selector(setFillColor:)
-                           withObject:NPCEffectiveIconColor(view)];
-            }
-            // Bars are white views with a vibrant filter; paint
-            // them the solid color and drop the filter.
-            NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithArray:view.subviews];
-            while (stack.count > 0) {
-                UIView *sub = stack.lastObject;
-                [stack removeLastObject];
-                if ([sub class] == [UIView class] && sub.backgroundColor != nil) {
-                    NPCStripVibrantFilter(sub);
-                    sub.backgroundColor = NPCEffectiveIconColor(view);
-                }
-                [stack addObjectsFromArray:sub.subviews];
-            }
-        }
         return;
     }
     if (([className isEqualToString:@"MRUNowPlayingView"] || [className isEqualToString:@"MRUActivityNowPlayingView"]) && NPCViewInScope(view)) {
@@ -938,14 +916,6 @@ static void NPCReloadPrefsIfFileChanged(void) {
     NPCArtworkImageChanged(image);
 }
 
-- (void)setFillColor:(UIColor *)color {
-    // Substitute in the hook: no reapply scheduling, and the
-    // system color never flashes back on a track change.
-    if (NPCIconEnabledForView(self)) {
-        color = NPCEffectiveIconColor(self);
-    }
-    %orig(color);
-}
 
 %end
 
