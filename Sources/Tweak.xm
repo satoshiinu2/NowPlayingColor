@@ -55,6 +55,8 @@ static NPCSurfaceSettings NPCLockSettings;
 static NPCSurfaceSettings NPCControlCenterSettings;
 static NPCSurfaceSettings NPCIslandSettings;
 static UIColor *NPCArtworkColor = nil;
+static UIImage *NPCArtworkPatternImage = nil;
+static NSMutableDictionary<NSString *, UIColor *> *NPCShiftedPatternCache = nil;
 static UIColor *NPCArtworkSolidColor = nil;
 static UIImage *NPCLastArtworkSource = nil;
 
@@ -123,16 +125,20 @@ static UIColor *NPCProcessedArtworkColor(UIImage *image) {
     }
     UIImage *processed = [UIImage imageWithCGImage:rendered];
     CGImageRelease(rendered);
-    // Pattern colors tile at image size. Size one tile to the
-    // player card (355x167pt on this device) so the gradient
-    // spans edge to edge exactly once, without repeating.
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(355.0, 167.0), YES, 1.0);
-    [processed drawInRect:CGRectMake(0, 0, 355.0, 167.0)];
-    UIImage *upscaled = UIGraphicsGetImageFromCurrentImageContext();
+    // Pattern colors tile at image size, from each view's own
+    // origin. Size one tile to the screen width so it never
+    // repeats inside a view; per-view shifting (below) aligns
+    // the gradient across the whole card.
+    CGFloat tileWidth = UIScreen.mainScreen.bounds.size.width;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(tileWidth, 167.0), YES, 1.0);
+    [processed drawInRect:CGRectMake(0, 0, tileWidth, 167.0)];
+    UIImage *tile = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
-    if (upscaled != nil) {
-        processed = upscaled;
+    if (tile != nil) {
+        processed = tile;
     }
+    NPCArtworkPatternImage = processed;
+    NPCShiftedPatternCache = [NSMutableDictionary dictionary];
 
     CIFilter *average = [CIFilter filterWithName:@"CIAreaAverage"];
     [average setValue:lifted forKey:kCIInputImageKey];
@@ -261,6 +267,8 @@ static void NPCReloadPrefs(void) {
           (NPCControlCenterSettings.enabled && NPCControlCenterSettings.artwork) ||
           (NPCIslandSettings.enabled && NPCIslandSettings.artwork))) {
         NPCArtworkColor = nil;
+        NPCArtworkPatternImage = nil;
+        NPCShiftedPatternCache = nil;
         NPCArtworkSolidColor = nil;
         NPCLastArtworkSource = nil;
     }
@@ -289,9 +297,52 @@ static NPCSurfaceSettings *NPCSettingsForSurface(NPCSurface surface) {
 
 static UIColor *NPCEffectivePatternColor(UIView *view);
 
+// Pattern origin is each view's own origin, so shift the tile
+// by the view's position inside the player card: the gradient
+// then runs edge to edge across the card, connected between
+// title, subtitle, and seek bar.
+static UIColor *NPCPatternColorForView(UIView *view) {
+    if (NPCArtworkPatternImage == nil || view == nil) {
+        return NPCArtworkColor;
+    }
+    UIView *card = nil;
+    for (UIView *current = view; current != nil; current = current.superview) {
+        NSString *name = NSStringFromClass([current class]);
+        if ([name isEqualToString:@"MRUNowPlayingView"] ||
+            [name isEqualToString:@"MRUActivityNowPlayingView"]) {
+            card = current;
+            break;
+        }
+    }
+    if (card == nil) {
+        return NPCArtworkColor;
+    }
+    CGPoint offset = [view convertPoint:CGPointZero toView:card];
+    NSString *key = [NSString stringWithFormat:@"%.0f,%.0f", offset.x, offset.y];
+    UIColor *cached = NPCShiftedPatternCache[key];
+    if (cached != nil) {
+        return cached;
+    }
+    CGSize size = NPCArtworkPatternImage.size;
+    UIGraphicsBeginImageContextWithOptions(size, YES, 1.0);
+    [NPCArtworkPatternImage drawAtPoint:CGPointMake(-offset.x, -offset.y)];
+    // Wrap the parts that fell off so the tile stays full.
+    [NPCArtworkPatternImage drawAtPoint:CGPointMake(size.width - offset.x, -offset.y)];
+    [NPCArtworkPatternImage drawAtPoint:CGPointMake(-offset.x, size.height - offset.y)];
+    [NPCArtworkPatternImage drawAtPoint:CGPointMake(size.width - offset.x, size.height - offset.y)];
+    UIImage *shifted = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (shifted == nil) {
+        return NPCArtworkColor;
+    }
+    UIColor *color = [UIColor colorWithPatternImage:shifted];
+    NPCShiftedPatternCache[key] = color;
+    return color;
+}
+
 static UIColor *NPCEffectiveTextColor(UIView *view) {
     NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(view));
-    return (settings->artwork && NPCArtworkColor != nil) ? NPCArtworkColor : settings->textColor;
+    return (settings->artwork && NPCArtworkColor != nil) ? NPCPatternColorForView(view) : settings->textColor;
 }
 
 static UIColor *NPCEffectiveIconColor(UIView *view) {
@@ -303,7 +354,7 @@ static UIColor *NPCEffectiveIconColor(UIView *view) {
 
 static UIColor *NPCEffectivePatternColor(UIView *view) {
     NPCSurfaceSettings *settings = NPCSettingsForSurface(NPCSurfaceForView(view));
-    return (settings->artwork && NPCArtworkColor != nil) ? NPCArtworkColor : settings->iconColor;
+    return (settings->artwork && NPCArtworkColor != nil) ? NPCPatternColorForView(view) : settings->iconColor;
 }
 
 static void NPCReapplyEverywhere(void);
