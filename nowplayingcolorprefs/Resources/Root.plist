@@ -112,29 +112,15 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>PSListController</string>
+			<key>get</key>
+			<string>subtitleOpacityText:</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>surface</key>
-			<string>lock</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.6</real>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>subtitleOpacity</string>
-			<key>label</key>
-			<string>Subtitle Opacity</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
+			<key>plist</key>
+			<string>SubtitleLock</string>
 			<key>surface</key>
 			<string>lock</string>
 		</dict>
@@ -246,29 +232,15 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>PSListController</string>
+			<key>get</key>
+			<string>subtitleOpacityText:</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>surface</key>
-			<string>cc</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.6</real>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>ccSubtitleOpacity</string>
-			<key>label</key>
-			<string>Subtitle Opacity</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
+			<key>plist</key>
+			<string>SubtitleCC</string>
 			<key>surface</key>
 			<string>cc</string>
 		</dict>
@@ -380,29 +352,15 @@
 		</dict>
 		<dict>
 			<key>cell</key>
-			<string>PSGroupCell</string>
+			<string>PSLinkCell</string>
+			<key>detail</key>
+			<string>PSListController</string>
+			<key>get</key>
+			<string>subtitleOpacityText:</string>
 			<key>label</key>
 			<string>Subtitle Opacity</string>
-			<key>surface</key>
-			<string>di</string>
-		</dict>
-		<dict>
-			<key>PostNotification</key>
-			<string>com.satoshiinu.nowplayingcolor/prefschanged</string>
-			<key>cell</key>
-			<string>PSSliderCell</string>
-			<key>default</key>
-			<real>0.6</real>
-			<key>defaults</key>
-			<string>com.satoshiinu.nowplayingcolor</string>
-			<key>key</key>
-			<string>diSubtitleOpacity</string>
-			<key>label</key>
-			<string>Subtitle Opacity</string>
-			<key>max</key>
-			<real>1.0</real>
-			<key>min</key>
-			<real>0.0</real>
+			<key>plist</key>
+			<string>SubtitleDI</string>
 			<key>surface</key>
 			<string>di</string>
 		</dict>

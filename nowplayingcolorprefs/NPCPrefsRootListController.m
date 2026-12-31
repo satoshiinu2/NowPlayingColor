@@ -84,6 +84,13 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
     return _specifiers;
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if (self.allSpecifiers) {
+        [self reloadSpecifiers];
+    }
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.surfaceControl = [[UISegmentedControl alloc] initWithItems:@[@"Lock Screen", @"Control Center", @"Island"]];
@@ -97,6 +104,17 @@ static NSString *const NPCPrefsDomain = @"com.satoshiinu.nowplayingcolor";
     self.surfaceControl.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [header addSubview:self.surfaceControl];
     self.table.tableHeaderView = header;
+}
+
+- (NSString *)subtitleOpacityText:(PSSpecifier *)specifier {
+    NSString *surface = [specifier propertyForKey:@"surface"];
+    NSString *key = [surface isEqualToString:@"lock"] ? @"subtitleOpacity"
+        : [surface stringByAppendingString:@"SubtitleOpacity"];
+    CFPropertyListRef value = CFPreferencesCopyAppValue((__bridge CFStringRef)key,
+                                                          (__bridge CFStringRef)NPCPrefsDomain);
+    double opacity = value ? [(__bridge NSNumber *)value doubleValue] : 0.6;
+    if (value) CFRelease(value);
+    return [NSString stringWithFormat:@"%.0f%%", opacity * 100.0];
 }
 
 - (void)surfaceChanged:(UISegmentedControl *)control {
